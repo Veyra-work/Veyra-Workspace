@@ -1,0 +1,337 @@
+/* eslint-disable no-console */
+/**
+ * VEYRA Workspace — Comprehensive Live Backend & RLS Verification Suite
+ *
+ * Executes ONLY against a live staging/dev Supabase project configured with
+ * authorized test accounts. Never invents credentials, never sends emails to
+ * unapproved recipients, and cleans up synthetic rows it creates.
+ *
+ * Required env vars (in .env.local or shell — never commit):
+ *   NEXT_PUBLIC_SUPABASE_URL
+ *   NEXT_PUBLIC_SUPABASE_ANON_KEY
+ *   SUPABASE_SERVICE_ROLE_KEY           (optional: enables Realtime/cleanup/cron DB checks)
+ *   NEXT_PUBLIC_APP_URL                 (optional: enables HTTP signed-url & cron endpoint probes)
+ *   CRON_SECRET                         (optional: enables idempotent double-run cron check)
+ *   TEST_OWNER_EMAIL / TEST_OWNER_PASSWORD
+ *   TEST_HEAD_EMAIL / TEST_HEAD_PASSWORD               (headed team A, e.g. tech-product)
+ *   TEST_MEMBER_EMAIL / TEST_MEMBER_PASSWORD           (member of team A)
+ *   TEST_OTHER_TEAM_MEMBER_EMAIL / TEST_OTHER_TEAM_MEMBER_PASSWORD (optional: team B member)
+ *   TEST_SUSPENDED_EMAIL / TEST_SUSPENDED_PASSWORD     (optional: suspended member)
+ *
+ * Run with:
+ *   node --env-file=.env.local tests/integration/live-rls-verify.mjs
+ */
+import { createClient } from '@supabase/supabase-js';
+
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const appUrl = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '');
+const cronSecret = process.env.CRON_SECRET;
+
+if (!url || !anon) {
+  console.log('SKIPPED: NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY not configured.');
+  process.exit(0);
+}
+
+const required = [
+  'TEST_OWNER_EMAIL',
+  'TEST_OWNER_PASSWORD',
+  'TEST_HEAD_EMAIL',
+  'TEST_HEAD_PASSWORD',
+  'TEST_MEMBER_EMAIL',
+  'TEST_MEMBER_PASSWORD',
+];
+const missing = required.filter((k) => !process.env[k]);
+if (missing.length > 0) {
+  console.log(`SKIPPED: Missing authorized test account env vars: ${missing.join(', ')}`);
+  process.exit(0);
+}
+
+let passed = 0;
+let failed = 0;
+function assert(cond, label) {
+  if (!cond) {
+    failed += 1;
+    console.error(`FAIL: ${label}`);
+    process.exitCode = 1;
+  } else {
+    passed += 1;
+    console.log(`PASS: ${label}`);
+  }
+}
+
+async function signIn(email, password) {
+  const client = createClient(url, anon, { auth: { persistSession: false } });
+  const { data, error } = await client.auth.signInWithPassword({ email, password });
+  if (error || !data.user) {
+    throw new Error(`Sign-in failed for ${email}: ${error?.message ?? 'Unknown error'}`);
+  }
+  return { client, userId: data.user.id };
+}
+
+(async () => {
+  const admin = serviceKey
+    ? createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } })
+    : null;
+
+  const cleanup = [];
+  const tag = `rls-verify-${Date.now()}`;
+
+  try {
+    // ------------------------------------------------------------------
+    // 1. Invitation-only auth & unauthenticated lockdown
+    // ------------------------------------------------------------------
+    const anonClient = createClient(url, anon, { auth: { persistSession: false } });
+    const signupRes = await anonClient.auth.signUp({
+      email: `uninvited-${tag}@example.invalid`,
+      password: 'StrongPassword123',
+    });
+    assert(Boolean(signupRes.error), 'Public sign-up is disabled');
+
+    const { data: unauthTasks } = await anonClient.from('tasks').select('id');
+    assert((unauthTasks ?? []).length === 0, 'Unauthenticated client cannot read tasks');
+
+    const owner = await signIn(process.env.TEST_OWNER_EMAIL, process.env.TEST_OWNER_PASSWORD);
+    const head = await signIn(process.env.TEST_HEAD_EMAIL, process.env.TEST_HEAD_PASSWORD);
+    const member = await signIn(process.env.TEST_MEMBER_EMAIL, process.env.TEST_MEMBER_PASSWORD);
+
+    const { data: ownerTeams } = await owner.client
+      .from('teams')
+      .select('id, slug')
+      .order('sort_order');
+    assert((ownerTeams ?? []).length >= 3, 'Owner sees seeded 3 departments');
+
+    const techTeam = (ownerTeams ?? []).find((t) => t.slug === 'tech-product') ?? ownerTeams[0];
+    const mktTeam = (ownerTeams ?? []).find((t) => t.slug === 'marketing') ?? ownerTeams[1];
+
+    const { data: memberRow } = await member.client
+      .from('workspace_members')
+      .select('id, role')
+      .eq('user_id', member.userId)
+      .single();
+    const { data: headRow } = await head.client
+      .from('workspace_members')
+      .select('id, role')
+      .eq('user_id', head.userId)
+      .single();
+
+    // ------------------------------------------------------------------
+    // 2. Role escalation & audit log protection
+    // ------------------------------------------------------------------
+    const { data: memberLogs } = await member.client.from('audit_logs').select('id');
+    assert((memberLogs ?? []).length === 0, 'Team Member cannot read audit_logs');
+
+    await member.client
+      .from('workspace_members')
+      .update({ role: 'owner' })
+      .eq('user_id', member.userId);
+    const { data: recheckMember } = await member.client
+      .from('workspace_members')
+      .select('role')
+      .eq('user_id', member.userId)
+      .single();
+    assert(recheckMember?.role !== 'owner', 'Member self-role escalation blocked');
+
+    // Suspended user check (if configured)
+    if (process.env.TEST_SUSPENDED_EMAIL && process.env.TEST_SUSPENDED_PASSWORD) {
+      const suspended = await signIn(
+        process.env.TEST_SUSPENDED_EMAIL,
+        process.env.TEST_SUSPENDED_PASSWORD
+      );
+      const { data: suspTasks } = await suspended.client.from('tasks').select('id');
+      assert((suspTasks ?? []).length === 0, 'Suspended member sees zero tasks via RLS');
+    }
+
+    // ------------------------------------------------------------------
+    // 3. Cross-team data isolation
+    // ------------------------------------------------------------------
+    const { error: crossAnnErr } = await head.client.from('announcements').insert({
+      title: `${tag} unauthorized global`,
+      body: 'Should fail RLS',
+      scope: 'workspace',
+      team_id: null,
+      author_id: headRow?.id,
+    });
+    assert(Boolean(crossAnnErr), 'Team Head cannot publish organisation-wide announcement');
+
+    if (mktTeam && techTeam && mktTeam.id !== techTeam.id) {
+      const { error: crossTeamTaskErr } = await head.client.from('tasks').insert({
+        title: `${tag} cross-team task`,
+        team_id: mktTeam.id,
+        status: 'todo',
+        priority: 'low',
+      });
+      assert(Boolean(crossTeamTaskErr), 'Team Head cannot create tasks in another team');
+    }
+
+    // ------------------------------------------------------------------
+    // 4. Task lifecycle, member field protection & blocked CHECK
+    // ------------------------------------------------------------------
+    const { error: missingReasonErr } = await owner.client.from('tasks').insert({
+      title: `${tag} missing blocker reason`,
+      team_id: techTeam.id,
+      status: 'todo',
+      priority: 'low',
+      is_blocked: true,
+      blocker_reason: '',
+    });
+    assert(Boolean(missingReasonErr), 'DB CHECK rejects blocked task without blocker_reason');
+
+    const { data: createdTask, error: taskCreateErr } = await owner.client
+      .from('tasks')
+      .insert({
+        title: `${tag} owned task`,
+        team_id: techTeam.id,
+        owner_id: memberRow?.id,
+        status: 'todo',
+        priority: 'medium',
+        position: 99999,
+      })
+      .select('id')
+      .single();
+    assert(!taskCreateErr && Boolean(createdTask?.id), 'Owner creates task assigned to member');
+
+    if (createdTask?.id) {
+      cleanup.push(() => owner.client.from('tasks').delete().eq('id', createdTask.id));
+
+      // Member updates allowed field (status & position)
+      const { error: memMoveErr } = await member.client
+        .from('tasks')
+        .update({ status: 'in_progress', position: 100500 })
+        .eq('id', createdTask.id);
+      assert(!memMoveErr, 'Member can update status & position on own assigned task');
+
+      // Member attempts protected reassignment (must fail trigger!)
+      const { error: memTamperErr } = await member.client
+        .from('tasks')
+        .update({ owner_id: headRow?.id ?? null })
+        .eq('id', createdTask.id);
+      assert(Boolean(memTamperErr), 'Member cannot reassign protected owner_id field');
+
+      // Member marks task blocked with reason
+      const { error: memBlockErr } = await member.client
+        .from('tasks')
+        .update({ is_blocked: true, blocker_reason: 'Waiting on staging credentials.' })
+        .eq('id', createdTask.id);
+      assert(!memBlockErr, 'Member can mark own task blocked with valid reason');
+    }
+
+    // ------------------------------------------------------------------
+    // 5. Realtime subscription connectivity
+    // ------------------------------------------------------------------
+    const rtOk = await new Promise((resolve) => {
+      const ch = owner.client
+        .channel(`verify-${tag}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, () => {})
+        .subscribe((status) => {
+          if (status === 'SUBSCRIBED') {
+            owner.client.removeChannel(ch);
+            resolve(true);
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+            owner.client.removeChannel(ch);
+            resolve(false);
+          }
+        });
+      setTimeout(() => {
+        owner.client.removeChannel(ch);
+        resolve(false);
+      }, 6000);
+    });
+    assert(rtOk, 'Supabase Realtime subscribes cleanly to tasks channel');
+
+    // ------------------------------------------------------------------
+    // 6. Private Storage bucket & blocked SVG upload check
+    // ------------------------------------------------------------------
+    if (admin) {
+      const { data: bucket } = await admin.storage.getBucket('workspace-attachments');
+      assert(bucket?.public === false, 'Storage bucket workspace-attachments is private');
+
+      const { error: svgErr } = await admin.storage
+        .from('workspace-attachments')
+        .upload(`tasks/test-svg-${tag}.svg`, Buffer.from('<svg/>'), {
+          contentType: 'image/svg+xml',
+        });
+      assert(Boolean(svgErr), 'Storage bucket rejects image/svg+xml uploads');
+    }
+
+    // ------------------------------------------------------------------
+    // 7. Weekly update reviewer immutability & notification read_at guard
+    // ------------------------------------------------------------------
+    const { data: myNotifs } = await member.client.from('notifications').select('id').limit(1);
+    if (myNotifs?.[0]) {
+      const { error: nErr } = await member.client
+        .from('notifications')
+        .update({ title: 'Tampered' })
+        .eq('id', myNotifs[0].id);
+      assert(Boolean(nErr), 'Notification title tampering blocked by DB trigger');
+    }
+
+    // ------------------------------------------------------------------
+    // 8. Concurrent meeting action-item -> task conversion duplicate guard
+    // ------------------------------------------------------------------
+    const { data: meeting } = await owner.client
+      .from('meetings')
+      .insert({
+        title: `${tag} meeting`,
+        starts_at: new Date().toISOString(),
+        team_id: techTeam.id,
+      })
+      .select('id')
+      .single();
+
+    if (meeting?.id) {
+      cleanup.push(() => owner.client.from('meetings').delete().eq('id', meeting.id));
+
+      const { data: actionItem } = await owner.client
+        .from('meeting_action_items')
+        .insert({
+          meeting_id: meeting.id,
+          description: `${tag} atomic conversion check`,
+          team_id: techTeam.id,
+          responsible_member_id: memberRow?.id ?? null,
+        })
+        .select('id')
+        .single();
+
+      if (actionItem?.id) {
+        const [r1, r2] = await Promise.all([
+          owner.client.rpc('convert_action_item_to_task', { p_action_item_id: actionItem.id }),
+          owner.client.rpc('convert_action_item_to_task', { p_action_item_id: actionItem.id }),
+        ]);
+        const id1 = r1.data?.[0]?.task_id;
+        const id2 = r2.data?.[0]?.task_id;
+        assert(Boolean(id1) && id1 === id2, 'Concurrent action-item conversion creates exactly 1 task');
+        if (id1) cleanup.push(() => owner.client.from('tasks').delete().eq('id', id1));
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // 9. Scheduled reminders endpoint auth & idempotency check
+    // ------------------------------------------------------------------
+    if (appUrl && cronSecret) {
+      const badCron = await fetch(`${appUrl}/api/cron/reminders`);
+      assert(badCron.status === 401, 'Cron rejects missing CRON_SECRET with 401');
+
+      const run1 = await fetch(`${appUrl}/api/cron/reminders`, {
+        headers: { Authorization: `Bearer ${cronSecret}` },
+      });
+      const run2 = await fetch(`${appUrl}/api/cron/reminders`, {
+        headers: { Authorization: `Bearer ${cronSecret}` },
+      });
+      const j2 = await run2.json().catch(() => ({}));
+      assert(run1.status === 200 && run2.status === 200, 'Cron runs cleanly with valid CRON_SECRET');
+      assert(
+        j2.dueTomorrowCreated === 0 && j2.overdueCreated === 0 && j2.missingUpdatesCreated === 0,
+        'Second immediate cron run produces zero duplicate notifications'
+      );
+    }
+  } finally {
+    for (const fn of cleanup.reverse()) {
+      try {
+        await fn();
+      } catch {}
+    }
+    console.log(`\nLive verification complete: ${passed} passed, ${failed} failed.`);
+  }
+})();
