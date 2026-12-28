@@ -164,6 +164,24 @@ export interface TaskAttachmentRow {
   created_at: string;
 }
 
+export type UploadIntentStatus = 'pending' | 'registered' | 'expired' | 'failed' | 'cleaned';
+
+export interface AttachmentUploadIntentRow {
+  id: string;
+  entity_type: 'task' | 'announcement' | 'content';
+  entity_id: string;
+  uploaded_by: string;
+  storage_path: string;
+  file_name: string;
+  mime_type: string;
+  size_bytes: number;
+  status: UploadIntentStatus;
+  expires_at: string;
+  registered_attachment_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface TaskActivityRow {
   id: string;
   task_id: string;

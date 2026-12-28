@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { canManageTeam, requireActiveMember } from '@/lib/auth/session';
+import { canManageTeam, requireActionMember, requireActiveMember } from '@/lib/auth/session';
 import {
   createTaskSchema,
   taskCommentSchema,
@@ -11,9 +11,18 @@ import {
   updateTaskMemberSchema,
 } from '@/lib/validation/schemas';
 import { ALLOWED_ATTACHMENT_MIME_TYPES, MAX_ATTACHMENT_BYTES } from '@/lib/constants';
+import { parseCanonicalStoragePath } from '@/lib/storage/paths';
 import { dispatchNotification, notifyTaskBlocked } from '@/lib/notifications/service';
 import { safeErrorMessage } from '@/lib/utils';
+import { z } from 'zod';
 import type { ActionResult } from '@/app/actions/auth';
+
+const uuidParamSchema = z.string().uuid('Invalid identifier.');
+const registerIntentSchema = z
+  .object({
+    intentId: z.string().uuid('Invalid upload session identifier.'),
+  })
+  .strict();
 
 export async function createTaskAction(
   input: unknown
@@ -233,74 +242,193 @@ export async function addTaskCommentAction(input: unknown): Promise<ActionResult
   return { ok: true };
 }
 
-export async function registerTaskAttachmentAction(input: {
-  taskId: string;
-  storagePath: string;
-  fileName: string;
-  mimeType: string;
-  sizeBytes: number;
-}): Promise<ActionResult> {
-  const ctx = await requireActiveMember();
-  if (!ALLOWED_ATTACHMENT_MIME_TYPES.has(input.mimeType)) {
-    return { ok: false, error: 'Unsupported file type.' };
-  }
-  if (input.sizeBytes <= 0 || input.sizeBytes > MAX_ATTACHMENT_BYTES) {
-    return { ok: false, error: 'File must be between 1 byte and 25 MB.' };
-  }
-  if (!input.storagePath.startsWith(`tasks/${input.taskId}/`) || input.storagePath.includes('..')) {
-    return { ok: false, error: 'Invalid attachment path.' };
+export async function registerTaskAttachmentAction(
+  input: unknown
+): Promise<ActionResult<{ attachmentId?: string; idempotent?: boolean }>> {
+  const auth = await requireActionMember();
+  if (!auth.ok) return { ok: false, error: auth.error };
+  const ctx = auth.ctx;
+
+  const parsed = registerIntentSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid upload session.' };
   }
 
+  const admin = createAdminClient();
+  const { data: intent, error: intentReadErr } = await admin
+    .from('attachment_upload_intents')
+    .select(
+      'id, entity_type, entity_id, uploaded_by, storage_path, file_name, mime_type, size_bytes, status, expires_at, registered_attachment_id'
+    )
+    .eq('id', parsed.data.intentId)
+    .maybeSingle();
+
+  if (intentReadErr || !intent) {
+    return { ok: false, error: 'Upload session not found.' };
+  }
+
+  // Strictly bind registration to the authenticated member who created the upload intent
+  if (intent.uploaded_by !== ctx.memberId || intent.entity_type !== 'task') {
+    return { ok: false, error: 'Not authorised to register this upload.' };
+  }
+
+  // Idempotent retry handling — never deletes existing Storage objects
+  if (intent.status === 'registered') {
+    return {
+      ok: true,
+      data: {
+        attachmentId: intent.registered_attachment_id ?? undefined,
+        idempotent: true,
+      },
+    };
+  }
+
+  if (intent.status !== 'pending' || new Date(intent.expires_at).getTime() <= Date.now()) {
+    return { ok: false, error: 'Upload session expired or is no longer active. Please re-upload.' };
+  }
+
+  if (
+    !ALLOWED_ATTACHMENT_MIME_TYPES.has(intent.mime_type) ||
+    intent.size_bytes <= 0 ||
+    intent.size_bytes > MAX_ATTACHMENT_BYTES
+  ) {
+    return { ok: false, error: 'Invalid attachment metadata.' };
+  }
+
+  const parsedPath = parseCanonicalStoragePath(intent.storage_path);
+  if (!parsedPath || parsedPath.folder !== 'tasks' || parsedPath.entityId !== intent.entity_id.toLowerCase()) {
+    return { ok: false, error: 'Upload session path is invalid.' };
+  }
+
+  // Re-verify caller still holds write permission to the target task via user-scoped RLS
   const supabase = await createClient();
-  const { error } = await supabase.from('task_attachments').insert({
-    task_id: input.taskId,
-    uploaded_by: ctx.memberId,
-    storage_path: input.storagePath,
-    file_name: input.fileName.slice(0, 255),
-    mime_type: input.mimeType,
-    size_bytes: input.sizeBytes,
-  });
+  const { data: task } = await supabase
+    .from('tasks')
+    .select('id, team_id, owner_id')
+    .eq('id', intent.entity_id)
+    .maybeSingle();
 
-  if (error) {
-    // Clean up orphaned object if metadata registration fails
-    await createAdminClient().storage.from('workspace-attachments').remove([input.storagePath]);
-    return { ok: false, error: safeErrorMessage(error, 'Could not record attachment.') };
+  const canWriteTask = Boolean(
+    task &&
+      (ctx.role === 'owner' ||
+        ctx.headTeamIds.includes(task.team_id) ||
+        task.owner_id === ctx.memberId)
+  );
+  if (!canWriteTask) {
+    return { ok: false, error: 'You are no longer authorised to attach files to this task.' };
   }
 
-  await createAdminClient().from('task_activity').insert({
-    task_id: input.taskId,
+  // Verify the uploaded object actually exists in private Storage before recording metadata
+  const prefix = `${parsedPath.folder}/${parsedPath.entityId}`;
+  const { data: listed, error: listErr } = await admin.storage
+    .from('workspace-attachments')
+    .list(prefix, { limit: 10, search: parsedPath.objectName });
+
+  const uploadedObj = listed?.find((item) => item.name === parsedPath.objectName);
+  if (listErr || !uploadedObj) {
+    return { ok: false, error: 'Uploaded file was not found in storage. Please try again.' };
+  }
+
+  // Record metadata strictly from the trusted server-side intent (NEVER client-supplied paths)
+  const { data: created, error: insertErr } = await supabase
+    .from('task_attachments')
+    .insert({
+      task_id: intent.entity_id,
+      uploaded_by: ctx.memberId,
+      storage_path: intent.storage_path,
+      file_name: intent.file_name,
+      mime_type: intent.mime_type,
+      size_bytes: intent.size_bytes,
+    })
+    .select('id')
+    .maybeSingle();
+
+  if (insertErr || !created) {
+    // Handle concurrent duplicate registration cleanly if already inserted
+    if (insertErr?.code === '23505') {
+      const { data: existingAtt } = await admin
+        .from('task_attachments')
+        .select('id')
+        .eq('storage_path', intent.storage_path)
+        .maybeSingle();
+      if (existingAtt) {
+        await admin
+          .from('attachment_upload_intents')
+          .update({ status: 'registered', registered_attachment_id: existingAtt.id })
+          .eq('id', intent.id);
+        return { ok: true, data: { attachmentId: existingAtt.id, idempotent: true } };
+      }
+    }
+    // IMPORTANT (TD-01): NEVER delete a Storage object on a failed DB insert!
+    // Mark only this owned pending intent as failed for deferred server-side reconciliation.
+    await admin
+      .from('attachment_upload_intents')
+      .update({ status: 'failed' })
+      .eq('id', intent.id)
+      .eq('uploaded_by', ctx.memberId)
+      .eq('status', 'pending');
+    return { ok: false, error: safeErrorMessage(insertErr, 'Could not record attachment.') };
+  }
+
+  await admin
+    .from('attachment_upload_intents')
+    .update({ status: 'registered', registered_attachment_id: created.id })
+    .eq('id', intent.id)
+    .eq('uploaded_by', ctx.memberId);
+
+  await admin.from('task_activity').insert({
+    task_id: intent.entity_id,
     actor_id: ctx.memberId,
     action: 'attachment_added',
-    metadata: { file_name: input.fileName },
+    metadata: { file_name: intent.file_name },
   });
 
-  revalidatePath(`/tasks/${input.taskId}`);
-  return { ok: true };
+  revalidatePath(`/tasks/${intent.entity_id}`);
+  return { ok: true, data: { attachmentId: created.id } };
 }
 
 export async function deleteTaskAttachmentAction(attachmentId: string): Promise<ActionResult> {
-  const ctx = await requireActiveMember();
+  const auth = await requireActionMember();
+  if (!auth.ok) return { ok: false, error: auth.error };
+  const ctx = auth.ctx;
+
+  const parsedId = uuidParamSchema.safeParse(attachmentId);
+  if (!parsedId.success) {
+    return { ok: false, error: 'Invalid attachment identifier.' };
+  }
+
   const supabase = await createClient();
-  const { data: att } = await supabase
+  // IMPORTANT (TD-02): Perform RLS-enforced DELETE ... RETURNING first.
+  // PostgREST returns error=null with data=null when RLS blocks a delete (0 rows).
+  const { data: deleted, error } = await supabase
     .from('task_attachments')
+    .delete()
+    .eq('id', parsedId.data)
     .select('id, task_id, storage_path, file_name')
-    .eq('id', attachmentId)
     .maybeSingle();
 
-  if (!att) return { ok: false, error: 'Attachment not found or access denied.' };
-
-  const { error } = await supabase.from('task_attachments').delete().eq('id', attachmentId);
-  if (error) return { ok: false, error: safeErrorMessage(error, 'Not authorised to delete file.') };
+  if (error) {
+    return { ok: false, error: safeErrorMessage(error, 'Not authorised to delete file.') };
+  }
+  if (!deleted) {
+    return { ok: false, error: 'Attachment not found or not authorised to delete.' };
+  }
 
   const admin = createAdminClient();
-  await admin.storage.from('workspace-attachments').remove([att.storage_path]);
+  const { error: rmErr } = await admin.storage
+    .from('workspace-attachments')
+    .remove([deleted.storage_path]);
+  if (rmErr) {
+    console.error('[attachments] Storage removal failed after DB delete:', deleted.id, rmErr.message);
+  }
+
   await admin.from('task_activity').insert({
-    task_id: att.task_id,
+    task_id: deleted.task_id,
     actor_id: ctx.memberId,
     action: 'attachment_deleted',
-    metadata: { file_name: att.file_name },
+    metadata: { file_name: deleted.file_name },
   });
 
-  revalidatePath(`/tasks/${att.task_id}`);
+  revalidatePath(`/tasks/${deleted.task_id}`);
   return { ok: true };
 }
