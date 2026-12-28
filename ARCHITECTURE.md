@@ -8,7 +8,7 @@
 > - **Storage upload/download lifecycle:** Two-phase `attachment_upload_intents` (`src/lib/storage/paths.ts`, `src/lib/storage/reconcile.ts`); download mode resolves strictly by `attachmentId`/`entityId` (legacy `storagePath` download removed).
 > - **Installed vs. active libraries:** Forms currently use `useState` + `useTransition` + Zod (`react-hook-form`, `@hookform/resolvers`, and 8 of 9 `@radix-ui/*` packages are installed but unused).
 > - **Audit & reports:** See `EXISTING_FUNCTIONALITY_AUDIT.md`, `TECHNICAL_DEBT.md`, `DEVELOPMENT_ROADMAP.md`, `DECISIONS.md`, `docs/phase-1-security/`, and `PHASE_1_SECURITY_CLOSURE_REPORT.md`.
-> - **Permanent Docker-Free Constraint (`DECISIONS.md` `PD-01`):** Docker, Docker Desktop, Docker Compose, Podman, and alternative container runtimes are **out of scope** for all phases. Local DB verification uses standalone PostgreSQL (target `17.12`, isolated cluster on `127.0.0.1:55432`), full integration testing and production use **Supabase Cloud**, and deployment uses **Vercel**.
+> - **Permanent Cloud-Only Infrastructure (`DECISIONS.md` `PD-01` & `PD-02`):** No Docker, Docker Desktop, Docker Compose, Podman, WSL2 distros, or standalone local PostgreSQL servers. Infrastructure uses **only** GitHub (`Veyra-work/Veyra-Workspace`), **Supabase Cloud** (separate staging & production projects), and **Vercel**. Notifications run **in-app only** initially (no outbound email provider enabled without explicit approval).
 
 ## 1. High-Level Architecture
 

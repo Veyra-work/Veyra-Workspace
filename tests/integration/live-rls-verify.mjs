@@ -14,8 +14,10 @@
  *   CRON_SECRET                         (optional: enables idempotent double-run cron check)
  *   TEST_OWNER_EMAIL / TEST_OWNER_PASSWORD
  *   TEST_HEAD_EMAIL / TEST_HEAD_PASSWORD               (headed team A, e.g. tech-product)
+ *   TEST_BD_HEAD_EMAIL / TEST_BD_HEAD_PASSWORD         (optional: headed team B, business-development)
+ *   TEST_MKT_HEAD_EMAIL / TEST_MKT_HEAD_PASSWORD       (optional: headed team C, marketing)
  *   TEST_MEMBER_EMAIL / TEST_MEMBER_PASSWORD           (member of team A)
- *   TEST_OTHER_TEAM_MEMBER_EMAIL / TEST_OTHER_TEAM_MEMBER_PASSWORD (optional: team B member)
+ *   TEST_OTHER_TEAM_MEMBER_EMAIL / TEST_OTHER_TEAM_MEMBER_PASSWORD (optional: team C member)
  *   TEST_SUSPENDED_EMAIL / TEST_SUSPENDED_PASSWORD     (optional: suspended member)
  *
  * Run with:
@@ -183,6 +185,78 @@ async function signIn(email, password) {
       });
       assert(Boolean(crossTeamTaskErr), 'Team Head cannot create tasks in another team');
     }
+
+    // ------------------------------------------------------------------
+    // 3b. Phase 1.1 Migration 0004 guards (meeting move, intents RLS, invite CHECK)
+    // ------------------------------------------------------------------
+    if (mktTeam && techTeam && mktTeam.id !== techTeam.id) {
+      const { data: techMeeting } = await owner.client
+        .from('meetings')
+        .insert({
+          title: `${tag} guard meeting`,
+          starts_at: new Date().toISOString(),
+          team_id: techTeam.id,
+        })
+        .select('id')
+        .single();
+      if (techMeeting?.id) {
+        cleanup.push(() => owner.client.from('meetings').delete().eq('id', techMeeting.id));
+        const { error: moveErr } = await head.client
+          .from('meetings')
+          .update({ team_id: mktTeam.id })
+          .eq('id', techMeeting.id);
+        assert(Boolean(moveErr), 'Team Head cannot reassign meeting to another department (TD-06a)');
+      }
+
+      // Optional BD Head & Marketing Head cross-team checks
+      if (process.env.TEST_BD_HEAD_EMAIL && process.env.TEST_BD_HEAD_PASSWORD) {
+        const bdHead = await signIn(process.env.TEST_BD_HEAD_EMAIL, process.env.TEST_BD_HEAD_PASSWORD);
+        const { error: bdCrossErr } = await bdHead.client.from('tasks').insert({
+          title: `${tag} bd cross-team`,
+          team_id: techTeam.id,
+          status: 'todo',
+          priority: 'low',
+        });
+        assert(Boolean(bdCrossErr), 'BD Head cannot create tasks in Tech & Product');
+      }
+      if (process.env.TEST_MKT_HEAD_EMAIL && process.env.TEST_MKT_HEAD_PASSWORD) {
+        const mktHead = await signIn(process.env.TEST_MKT_HEAD_EMAIL, process.env.TEST_MKT_HEAD_PASSWORD);
+        const { error: mktCrossErr } = await mktHead.client.from('tasks').insert({
+          title: `${tag} mkt cross-team`,
+          team_id: techTeam.id,
+          status: 'todo',
+          priority: 'low',
+        });
+        assert(Boolean(mktCrossErr), 'Marketing Head cannot create tasks in Tech & Product');
+      }
+
+      // Invitations head-team subset CHECK (TD-15)
+      const { error: badInviteErr } = await owner.client.from('invitations').insert({
+        email: `bad-invite-${tag}@example.invalid`,
+        token_hash: `hash-${tag}`,
+        role: 'member',
+        initial_team_ids: [techTeam.id],
+        initial_head_team_ids: [mktTeam.id],
+        invited_by: owner.userId ? (await owner.client.from('workspace_members').select('id').eq('user_id', owner.userId).single()).data?.id : null,
+        expires_at: new Date(Date.now() + 3600 * 1000).toISOString(),
+      });
+      assert(Boolean(badInviteErr), 'DB CHECK rejects invalid invitation head-team subset (TD-15)');
+    }
+
+    // Upload intents direct client write blocked (TD-01)
+    const { error: intentWriteErr } = await member.client
+      .from('attachment_upload_intents')
+      .insert({
+        entity_type: 'task',
+        entity_id: techTeam.id,
+        uploaded_by: memberRow?.id,
+        storage_path: `tasks/${techTeam.id}/forged-${tag}.pdf`,
+        file_name: 'forged.pdf',
+        mime_type: 'application/pdf',
+        size_bytes: 128,
+        expires_at: new Date(Date.now() + 600_000).toISOString(),
+      });
+    assert(Boolean(intentWriteErr), 'Client cannot directly insert attachment_upload_intents rows');
 
     // ------------------------------------------------------------------
     // 4. Task lifecycle, member field protection & blocked CHECK

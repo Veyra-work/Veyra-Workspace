@@ -9,9 +9,9 @@
 | Tool | Status | Impact |
 |---|---|---|
 | `node` / `npm` | Available (`v26.4.0` / `12.0.2`) | Vitest unit tests, mocked action/route tests, Next.js build |
-| `supabase` CLI | Available (`C:\Users\taras\scoop\shims\supabase.exe`) | Not used for local containers (**Docker is permanently out of scope per `DECISIONS.md` `PD-01`**) |
-| `docker` / containers | **Out of Scope (`PD-01`)** | Permanently excluded from VEYRA Workspace; never install or require Docker/Podman |
-| Standalone PostgreSQL | Target `PostgreSQL.PostgreSQL.17` (`17.12-4` via `winget`) | Isolated local `initdb` cluster on `127.0.0.1:55432` for DB-level SQL/RLS/RPC/concurrency testing (approval required before install) |
+| `supabase` CLI | Available (`C:\Users\taras\scoop\shims\supabase.exe`) | Not used for local containers (**Cloud-only per `DECISIONS.md` `PD-01`**) |
+| `docker` / WSL2 / local PG | **Out of Scope (`PD-01`)** | Permanently excluded; **no local DB/container installs** |
+| **Supabase Cloud Staging** | Pending owner provisioning | Dedicated `veyra-workspace-staging` project (separate from StarX Flow) for executable SQL, RLS, Auth, Storage, Realtime & RPC tests (`docs/phase-1-security/SUPABASE_STAGING_SETUP.md`) |
 
 **Consequence:** In Phase 1, automated verification will cover **all executable Node/Vitest unit & behavioral regression tests** (mocking Supabase client responses including 0-row RLS denials, `23505` duplicates, cookie forwarding, Storage call assertions, and cron filtering) **plus** expanded static SQL migration checks. Executable live PostgreSQL/RLS tests (`tests/integration/live-rls-verify.mjs`) will be updated with every new adversarial actor/case and clearly marked **UNVERIFIED (Awaiting Docker or disposable staging Postgres)** until executed.
 

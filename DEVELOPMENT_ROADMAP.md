@@ -1,8 +1,8 @@
 # VEYRA Workspace — Post-Takeover Development Roadmap (`DEVELOPMENT_ROADMAP.md`)
 
 **Baseline:** `v0.1.0-handover-baseline` (committed & pushed to private `Veyra-work/Veyra-Workspace`)  
-**Permanent Workflow Constraint (`DECISIONS.md` `PD-01`):** 100% **Docker-free**. No Docker, Docker Desktop, Docker Compose, Podman, or container runtimes in any phase. Local DB verification uses **standalone PostgreSQL**, integration testing & production use **Supabase Cloud**, and hosting uses **Vercel**.  
-**Guiding Rule:** Do not connect production data or onboard real team members until **Phase 1** security defects and **Phase 2** live Supabase Cloud RLS verification pass.
+**Permanent Infrastructure Policy (`DECISIONS.md` `PD-01` & `PD-02`):** **Supabase Cloud, Vercel & GitHub only.** No Docker, containers, WSL2, or local PostgreSQL installs. Notifications run **in-app initially** (no outbound email provider enabled without approval).  
+**Guiding Rule:** Do not connect production data or onboard real team members until **Phase 1.1** executable staging Supabase verification passes.
 
 ---
 
