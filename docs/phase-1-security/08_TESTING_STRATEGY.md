@@ -9,9 +9,9 @@
 | Tool | Status | Impact |
 |---|---|---|
 | `node` / `npm` | Available (`v26.4.0` / `12.0.2`) | Vitest unit tests, mocked action/route tests, Next.js build |
-| `supabase` CLI | Available (`C:\Users\taras\scoop\shims\supabase.exe`) | Schema inspection/linting; **local stack requires Docker** |
-| `docker` | **NOT INSTALLED** | Cannot spin up local `supabase start` or disposable Postgres container on this machine right now |
-| `psql` / `postgres` / `pg_ctl` | **NOT INSTALLED** | Cannot run local bare-metal Postgres RLS tests |
+| `supabase` CLI | Available (`C:\Users\taras\scoop\shims\supabase.exe`) | Not used for local containers (**Docker is permanently out of scope per `DECISIONS.md` `PD-01`**) |
+| `docker` / containers | **Out of Scope (`PD-01`)** | Permanently excluded from VEYRA Workspace; never install or require Docker/Podman |
+| Standalone PostgreSQL | Target `PostgreSQL.PostgreSQL.17` (`17.12-4` via `winget`) | Isolated local `initdb` cluster on `127.0.0.1:55432` for DB-level SQL/RLS/RPC/concurrency testing (approval required before install) |
 
 **Consequence:** In Phase 1, automated verification will cover **all executable Node/Vitest unit & behavioral regression tests** (mocking Supabase client responses including 0-row RLS denials, `23505` duplicates, cookie forwarding, Storage call assertions, and cron filtering) **plus** expanded static SQL migration checks. Executable live PostgreSQL/RLS tests (`tests/integration/live-rls-verify.mjs`) will be updated with every new adversarial actor/case and clearly marked **UNVERIFIED (Awaiting Docker or disposable staging Postgres)** until executed.
 
