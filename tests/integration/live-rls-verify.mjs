@@ -143,6 +143,25 @@ async function signIn(email, password) {
       assert((suspTasks ?? []).length === 0, 'Suspended member sees zero tasks via RLS');
     }
 
+    // Cross-team member isolation check (if configured — wires TEST_OTHER_TEAM_MEMBER_*)
+    if (
+      process.env.TEST_OTHER_TEAM_MEMBER_EMAIL &&
+      process.env.TEST_OTHER_TEAM_MEMBER_PASSWORD
+    ) {
+      const otherMember = await signIn(
+        process.env.TEST_OTHER_TEAM_MEMBER_EMAIL,
+        process.env.TEST_OTHER_TEAM_MEMBER_PASSWORD
+      );
+      const { data: otherTeamTasks } = await otherMember.client
+        .from('tasks')
+        .select('id')
+        .eq('team_id', techTeam.id);
+      assert(
+        (otherTeamTasks ?? []).length === 0,
+        'Member of another department cannot read Tech & Product tasks'
+      );
+    }
+
     // ------------------------------------------------------------------
     // 3. Cross-team data isolation
     // ------------------------------------------------------------------
@@ -215,6 +234,45 @@ async function signIn(email, password) {
         .update({ is_blocked: true, blocker_reason: 'Waiting on staging credentials.' })
         .eq('id', createdTask.id);
       assert(!memBlockErr, 'Member can mark own task blocked with valid reason');
+
+      // Comment ownership & task reference immutability (TD-06b)
+      const { data: comment } = await member.client
+        .from('task_comments')
+        .insert({ task_id: createdTask.id, author_id: memberRow?.id, body: `${tag} comment` })
+        .select('id')
+        .single();
+      if (comment?.id) {
+        const { error: cTamperErr } = await member.client
+          .from('task_comments')
+          .update({ author_id: headRow?.id })
+          .eq('id', comment.id);
+        assert(Boolean(cTamperErr), 'Comment author_id tampering blocked by trigger');
+      }
+
+      // Unauthorised attachment delete leaves DB row intact (TD-02)
+      const { data: attRow } = await owner.client
+        .from('task_attachments')
+        .insert({
+          task_id: createdTask.id,
+          uploaded_by: headRow?.id,
+          storage_path: `tasks/${createdTask.id}/00000000-0000-4000-8000-000000000001-check.pdf`,
+          file_name: 'check.pdf',
+          mime_type: 'application/pdf',
+          size_bytes: 128,
+        })
+        .select('id')
+        .single();
+      if (attRow?.id) {
+        const { data: delAttempt } = await member.client
+          .from('task_attachments')
+          .delete()
+          .eq('id', attRow.id)
+          .select('id');
+        assert(
+          (delAttempt ?? []).length === 0,
+          'Non-uploader member cannot delete another member’s attachment row'
+        );
+      }
     }
 
     // ------------------------------------------------------------------

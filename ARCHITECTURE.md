@@ -1,12 +1,13 @@
 # VEYRA Workspace — System Architecture (`ARCHITECTURE.md`)
 
-> **Takeover Baseline Note (2026-12-28):** Original architecture blueprint below is preserved intact. Verified implementation variances vs. the blueprint:
+> **Takeover Baseline Note (2026-12-28 — Updated Post-Phase 1):** Original architecture blueprint below is preserved intact. Verified implementation variances vs. the blueprint:
 > - **App routes:** `27` total compiled routes including the isolated client-only `/demo/*` preview (`8` routes, gated by `NEXT_PUBLIC_DEMO_PREVIEW !== 'false'`).
 > - **3D assets:** Active scenes (**S1**, **S2**, **S3**) render 100% procedural Three.js/R3F geometry with Drei `<Lightformer>` studio lighting. `public/models/`, `public/hdri/`, and `public/textures/` are **not bundled** yet (`public/` contains `icon.svg` and `glass/veyra_squircle_normal_128.png`).
 > - **Cron schedule:** `vercel.json` is set to daily `0 3 * * *` (`08:30 IST`) for Vercel Hobby/Pro compatibility (see `TECHNICAL_DEBT.md` `TD-08`).
-> - **Migrations:** `0001_init_schema.sql`, `0002_rls_and_triggers.sql`, `0003_rpcs.sql`, and structural `seed.sql` are implemented and statically audited; live execution against Supabase is pending.
+> - **Migrations:** `0001_init_schema.sql`, `0002_rls_and_triggers.sql`, `0003_rpcs.sql`, forward hardening migration `0004_phase1_security_hardening.sql` (adds `attachment_upload_intents`, registered-only `storage_attachments_select`, immutability/cross-team triggers, `invitations_head_teams_subset_chk`, hardened `convert_action_item_to_task`, least-privilege `REVOKE`/`GRANT`), and structural `seed.sql` are implemented and statically audited; live execution against PostgreSQL/Supabase is **pending (`UNVERIFIED`)**.
+> - **Storage upload/download lifecycle:** Two-phase `attachment_upload_intents` (`src/lib/storage/paths.ts`, `src/lib/storage/reconcile.ts`); download mode resolves strictly by `attachmentId`/`entityId` (legacy `storagePath` download removed).
 > - **Installed vs. active libraries:** Forms currently use `useState` + `useTransition` + Zod (`react-hook-form`, `@hookform/resolvers`, and 8 of 9 `@radix-ui/*` packages are installed but unused).
-> - **Audit & roadmap:** See `EXISTING_FUNCTIONALITY_AUDIT.md`, `TECHNICAL_DEBT.md`, and `DEVELOPMENT_ROADMAP.md`.
+> - **Audit & reports:** See `EXISTING_FUNCTIONALITY_AUDIT.md`, `TECHNICAL_DEBT.md`, `DEVELOPMENT_ROADMAP.md`, `docs/phase-1-security/`, and `PHASE_1_SECURITY_CLOSURE_REPORT.md`.
 
 ## 1. High-Level Architecture
 

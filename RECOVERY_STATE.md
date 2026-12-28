@@ -1,22 +1,20 @@
 # VEYRA Workspace — Recovery State (`RECOVERY_STATE.md`)
 
-**Timestamp:** `2026-12-28T21:42+05:30` (IST)  
+**Timestamp:** `2026-12-28T22:18+05:30` (IST)  
 **Active Project Root:** `c:\Users\taras\Documents\veyra-workspace`  
-**Previous Handover Root:** `c:\veyra project 1` *(historical reference only)*  
-**Private Remote:** `git@github-veyra:Veyra-work/Veyra-Workspace.git`  
-**Checkpoint Branch / Tag:** `main` / `v0.1.0-handover-baseline`  
-**Local Server:** Running on `http://127.0.0.1:3000` (`npx next start -H 127.0.0.1 -p 3000`)  
-**Interactive Demo URL:** `http://127.0.0.1:3000/demo`
+**Branch:** `feat/phase-1-security-hardening` (unpushed, not merged into `main`)  
+**Rollback Baseline:** `main` / tag `v0.1.0-handover-baseline` (`5cc940345127df53e4b53cc37a5e1cfa2dcbc81f`)  
+**Local Preview URL:** `http://127.0.0.1:3000` (Demo: `http://127.0.0.1:3000/demo`)
 
 ---
 
-## Current Checkpoint State (Phase 0 Complete)
+## Checkpoint History
+- **CP1 (`458c6ba`):** Auth cookie preservation, `sanitizeNextPath`, action auth helpers, `isSupabaseConfigured`, audit redaction, invite rollback + `docs/phase-1-security/*`.
+- **CP2 (`dbfbc0c`):** `attachment_upload_intents`, canonical path helper, orphan reconciliation helper, safe `deleteTaskAttachmentAction`, `attachmentId`-only downloads.
+- **CP3 (`39439ac`):** Forward migration `supabase/migrations/0004_phase1_security_hardening.sql` (`0001`–`0003` untouched).
+- **CP4 (`fb9aefe`):** Zod schemas, zero-row guards, `posted_at` preservation, non-prod `inviteUrl`, cron active-owner filter, `notifyTaskBlocked` role filter, cross-team checks.
+- **CP5:** `tests/unit/phase1-security.test.ts` (`42/42` total tests green), expanded `live-rls-verify.mjs`, closure reports, updated status/architecture/debt docs.
 
-- **Source Preservation:** Original handover source code, 3D assets (`public/icon.svg`, `public/glass/veyra_squircle_normal_128.png`), SQL migrations, and documentation preserved untouched. `REVIEW_EVIDENCE` screenshots and videos are preserved locally and excluded from Git (`REVIEW_EVIDENCE/README.md` retained in Git).
-- **Git Identity Isolation:** Repo-local config set exclusively to `Tara Singh <tech.veyra.org@gmail.com>` via SSH alias `github-veyra` (`Veyra-work`). Global Git config (`Tara1903` / `tarasinghsikh1903@gmail.com`), SSH config, and StarX Flow repos remain untouched.
-- **Verification State:** `npm ci` (`0`), `typecheck` (`0`), `lint` (`0`), `test` (`20/20`), `build` (`0`, `27` routes), secret scan (`0` hits), HTTP route probes passed, independent browser verification completed (**8/9 desktop, 5/6 mobile pass**; only `/demo/updates` failed due to pre-existing literal `\n` bug **TD-16**).
-- **Cloud State:** Zero Supabase connection, zero live migrations, zero Vercel deployment, zero production emails.
-
-## Next Action
-
-Paused cleanly before **Phase 1**. Waiting for next master prompt to begin **Phase 1 — Security, RLS & Data-Integrity Hardening** (`TD-01`–**TD-15** in `TECHNICAL_DEBT.md`).
+## Exact Next Gate
+- Review `PHASE_1_SECURITY_CLOSURE_REPORT.md`, `PHASE_1_TEST_REPORT.md`, and `PHASE_1_REMAINING_RISKS.md`.
+- Approve whether to push `feat/phase-1-security-hardening` / merge to `main`, and how to provision an isolated PostgreSQL 17.12 / staging Supabase environment for **Phase 2** live RLS verification.
