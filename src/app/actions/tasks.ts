@@ -65,14 +65,14 @@ export async function createTaskAction(
       is_blocked: parsed.data.isBlocked,
       blocker_reason: parsed.data.isBlocked ? parsed.data.blockerReason?.trim() ?? null : null,
     })
-    .select('id, task_code, title, team_id, owner_id, blocker_reason')
+    .select('id, task_code, title, team_id, owner_id, blocker_reason, blocked_at, updated_at')
     .single();
 
   if (error || !created) {
     return { ok: false, error: safeErrorMessage(error, 'Unable to create task.') };
   }
 
-  // Trigger assignment alert
+  // Trigger assignment alert (deterministic per task/owner/updated_at)
   if (created.owner_id && created.owner_id !== ctx.memberId) {
     await dispatchNotification({
       recipientMemberId: created.owner_id,
@@ -82,7 +82,7 @@ export async function createTaskAction(
       entityType: 'task',
       entityId: created.id,
       actionUrl: `/tasks/${created.id}`,
-      dedupeKey: `task_assigned:${created.id}:${created.owner_id}:${Date.now()}`,
+      dedupeKey: `task_assigned:${created.id}:${created.owner_id}:${created.updated_at}`,
     });
   }
 
@@ -94,6 +94,7 @@ export async function createTaskAction(
       teamId: created.team_id,
       blockerReason: created.blocker_reason,
       actorMemberId: ctx.memberId,
+      blockedEventKey: created.blocked_at ?? created.updated_at,
     });
   }
 
@@ -129,6 +130,9 @@ export async function updateTaskAction(input: unknown): Promise<ActionResult> {
       return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid task update.' };
     }
     const d = parsed.data;
+    if (d.teamId !== undefined && d.teamId !== existing.team_id && !canManageTeam(ctx, d.teamId)) {
+      return { ok: false, error: 'You are not authorised to move tasks into that department.' };
+    }
     if (d.title !== undefined) patch.title = d.title;
     if (d.description !== undefined) patch.description = d.description;
     if (d.teamId !== undefined) patch.team_id = d.teamId;
@@ -169,14 +173,14 @@ export async function updateTaskAction(input: unknown): Promise<ActionResult> {
     .from('tasks')
     .update(patch)
     .eq('id', existing.id)
-    .select('id, task_code, title, team_id, owner_id, is_blocked, blocker_reason')
-    .single();
+    .select('id, task_code, title, team_id, owner_id, is_blocked, blocker_reason, blocked_at, updated_at')
+    .maybeSingle();
 
   if (error || !updated) {
     return { ok: false, error: safeErrorMessage(error, 'Failed to update task.') };
   }
 
-  // Notify newly assigned owner
+  // Notify newly assigned owner (deterministic per transition)
   if (
     patch.owner_id !== undefined &&
     updated.owner_id &&
@@ -191,7 +195,7 @@ export async function updateTaskAction(input: unknown): Promise<ActionResult> {
       entityType: 'task',
       entityId: updated.id,
       actionUrl: `/tasks/${updated.id}`,
-      dedupeKey: `task_assigned:${updated.id}:${updated.owner_id}:${Date.now()}`,
+      dedupeKey: `task_assigned:${updated.id}:${updated.owner_id}:${updated.updated_at}`,
     });
   }
 
@@ -204,6 +208,7 @@ export async function updateTaskAction(input: unknown): Promise<ActionResult> {
       teamId: updated.team_id,
       blockerReason: updated.blocker_reason,
       actorMemberId: ctx.memberId,
+      blockedEventKey: updated.blocked_at ?? updated.updated_at,
     });
   }
 
@@ -223,13 +228,19 @@ export async function addTaskCommentAction(input: unknown): Promise<ActionResult
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.from('task_comments').insert({
-    task_id: parsed.data.taskId,
-    author_id: ctx.memberId,
-    body: parsed.data.body,
-  });
+  const { data: inserted, error } = await supabase
+    .from('task_comments')
+    .insert({
+      task_id: parsed.data.taskId,
+      author_id: ctx.memberId,
+      body: parsed.data.body,
+    })
+    .select('id')
+    .maybeSingle();
 
-  if (error) return { ok: false, error: safeErrorMessage(error, 'Could not post comment.') };
+  if (error || !inserted) {
+    return { ok: false, error: safeErrorMessage(error, 'Could not post comment.') };
+  }
 
   await createAdminClient().from('task_activity').insert({
     task_id: parsed.data.taskId,

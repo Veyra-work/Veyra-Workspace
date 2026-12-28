@@ -4,11 +4,14 @@ import crypto from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { requireActiveMember, requireWorkspaceOwner } from '@/lib/auth/session';
+import { requireActionMember, requireActionOwner } from '@/lib/auth/session';
 import { getServerEnv } from '@/lib/env';
 import {
   createInviteSchema,
   profilePrefsSchema,
+  setMemberTeamAssignmentSchema,
+  updateMemberRoleStatusSchema,
+  uuidSchema,
   workspaceSettingsSchema,
 } from '@/lib/validation/schemas';
 import { escapeHtml, renderVeyraEmailHtml, sendVeyraEmail } from '@/lib/email/resend';
@@ -18,14 +21,17 @@ import type { ActionResult } from '@/app/actions/auth';
 import type { MemberStatus, WorkspaceRole } from '@/types/database';
 
 export async function updateProfileAction(input: unknown): Promise<ActionResult> {
-  const ctx = await requireActiveMember();
+  const auth = await requireActionMember();
+  if (!auth.ok) return { ok: false, error: auth.error };
+  const ctx = auth.ctx;
+
   const parsed = profilePrefsSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid profile values.' };
   }
 
   const supabase = await createClient();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('profiles')
     .update({
       full_name: parsed.data.fullName,
@@ -34,33 +40,39 @@ export async function updateProfileAction(input: unknown): Promise<ActionResult>
       email_notifications: parsed.data.emailNotifications,
       quality_tier_pref: parsed.data.qualityTierPref,
     })
-    .eq('id', ctx.userId);
+    .eq('id', ctx.userId)
+    .select('id')
+    .maybeSingle();
 
-  if (error) return { ok: false, error: safeErrorMessage(error, 'Failed to update profile.') };
+  if (error || !data) return { ok: false, error: safeErrorMessage(error, 'Failed to update profile.') };
   revalidatePath('/settings');
   revalidatePath('/');
   return { ok: true };
 }
 
 export async function updateSidebarPrefAction(collapsed: boolean): Promise<void> {
-  const ctx = await requireActiveMember();
+  const auth = await requireActionMember();
+  if (!auth.ok) return;
   const supabase = await createClient();
   await supabase
     .from('profiles')
-    .update({ sidebar_collapsed_pref: collapsed })
-    .eq('id', ctx.userId);
+    .update({ sidebar_collapsed_pref: Boolean(collapsed) })
+    .eq('id', auth.ctx.userId);
 }
 
 export async function updateWorkspaceSettingsAction(input: unknown): Promise<ActionResult> {
   try {
-    const ctx = await requireWorkspaceOwner();
+    const auth = await requireActionOwner();
+    if (!auth.ok) return { ok: false, error: auth.error };
+    const ctx = auth.ctx;
+
     const parsed = workspaceSettingsSchema.safeParse(input);
     if (!parsed.success) {
       return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid settings.' };
     }
 
     const supabase = await createClient();
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('workspace_settings')
       .update({
         workspace_name: parsed.data.workspaceName,
@@ -74,9 +86,11 @@ export async function updateWorkspaceSettingsAction(input: unknown): Promise<Act
         email_reminders_enabled: parsed.data.emailRemindersEnabled,
         updated_by: ctx.userId,
       })
-      .eq('id', 1);
+      .eq('id', 1)
+      .select('id')
+      .maybeSingle();
 
-    if (error) return { ok: false, error: safeErrorMessage(error) };
+    if (error || !data) return { ok: false, error: safeErrorMessage(error, 'Settings update failed.') };
 
     await recordAuditLog({
       actorId: ctx.memberId,
@@ -99,7 +113,10 @@ export async function inviteMemberAction(
   input: unknown
 ): Promise<ActionResult<{ emailStatus: string; inviteUrl?: string }>> {
   try {
-    const ctx = await requireWorkspaceOwner();
+    const auth = await requireActionOwner();
+    if (!auth.ok) return { ok: false, error: auth.error };
+    const ctx = auth.ctx;
+
     const parsed = createInviteSchema.safeParse(input);
     if (!parsed.success) {
       return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid invite request.' };
@@ -174,12 +191,15 @@ export async function inviteMemberAction(
     });
 
     revalidatePath('/settings');
+    // TD-13 / Decision D-06: Surface one-time link ONLY in non-production when dev filter suppressed email
+    const surfaceDevLink =
+      env.APP_EMAIL_MODE !== 'production' && emailRes.status === 'suppressed_dev_filter';
+
     return {
       ok: true,
       data: {
         emailStatus: emailRes.status,
-        // Surface one-time invite link in non-production mode if email was suppressed by dev filter
-        inviteUrl: emailRes.status === 'sent' ? undefined : inviteUrl,
+        inviteUrl: surfaceDevLink ? inviteUrl : undefined,
       },
     };
   } catch (err) {
@@ -189,22 +209,36 @@ export async function inviteMemberAction(
 
 export async function revokeInvitationAction(inviteId: string): Promise<ActionResult> {
   try {
-    const ctx = await requireWorkspaceOwner();
+    const auth = await requireActionOwner();
+    if (!auth.ok) return { ok: false, error: auth.error };
+    const ctx = auth.ctx;
+
+    const parsedId = uuidSchema.safeParse(inviteId);
+    if (!parsedId.success) {
+      return { ok: false, error: 'Invalid invitation identifier.' };
+    }
+
     const admin = createAdminClient();
-    const { error } = await admin
+    const { data, error } = await admin
       .from('invitations')
       .update({ revoked_at: new Date().toISOString() })
-      .eq('id', inviteId)
-      .is('accepted_at', null);
+      .eq('id', parsedId.data)
+      .is('accepted_at', null)
+      .is('revoked_at', null)
+      .select('id')
+      .maybeSingle();
 
     if (error) return { ok: false, error: safeErrorMessage(error) };
+    if (!data) {
+      return { ok: false, error: 'Pending invitation not found or already accepted/revoked.' };
+    }
 
     await recordAuditLog({
       actorId: ctx.memberId,
       actorUserId: ctx.userId,
       action: 'invitation.revoked',
       targetTable: 'invitations',
-      targetId: inviteId,
+      targetId: parsedId.data,
     });
 
     revalidatePath('/settings');
@@ -220,30 +254,43 @@ export async function updateMemberRoleStatusAction(input: {
   status: MemberStatus;
 }): Promise<ActionResult> {
   try {
-    const ctx = await requireWorkspaceOwner();
-    const admin = createAdminClient();
+    const auth = await requireActionOwner();
+    if (!auth.ok) return { ok: false, error: auth.error };
+    const ctx = auth.ctx;
 
+    const parsed = updateMemberRoleStatusSchema.safeParse(input);
+    if (!parsed.success) {
+      return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid member update.' };
+    }
+
+    const admin = createAdminClient();
     const { data: before } = await admin
       .from('workspace_members')
       .select('role, status, user_id')
-      .eq('id', input.memberId)
-      .single();
+      .eq('id', parsed.data.memberId)
+      .maybeSingle();
+
+    if (!before) {
+      return { ok: false, error: 'Workspace member not found.' };
+    }
 
     const patch: Record<string, unknown> = {
-      role: input.role,
-      status: input.status,
+      role: parsed.data.role,
+      status: parsed.data.status,
     };
-    if (input.status === 'suspended') patch.suspended_at = new Date().toISOString();
-    if (input.status === 'removed') patch.removed_at = new Date().toISOString();
-    if (input.status === 'active') {
+    if (parsed.data.status === 'suspended') patch.suspended_at = new Date().toISOString();
+    if (parsed.data.status === 'removed') patch.removed_at = new Date().toISOString();
+    if (parsed.data.status === 'active') {
       patch.suspended_at = null;
       patch.removed_at = null;
     }
 
-    const { error } = await admin
+    const { data: updated, error } = await admin
       .from('workspace_members')
       .update(patch)
-      .eq('id', input.memberId);
+      .eq('id', parsed.data.memberId)
+      .select('id')
+      .maybeSingle();
 
     if (error) {
       return {
@@ -253,15 +300,18 @@ export async function updateMemberRoleStatusAction(input: {
           : safeErrorMessage(error),
       };
     }
+    if (!updated) {
+      return { ok: false, error: 'Workspace member update did not apply.' };
+    }
 
     await recordAuditLog({
       actorId: ctx.memberId,
       actorUserId: ctx.userId,
       action: 'workspace_member.updated',
       targetTable: 'workspace_members',
-      targetId: input.memberId,
-      beforeData: before ?? null,
-      afterData: { role: input.role, status: input.status },
+      targetId: parsed.data.memberId,
+      beforeData: before,
+      afterData: { role: parsed.data.role, status: parsed.data.status },
     });
 
     revalidatePath('/settings');
@@ -279,22 +329,49 @@ export async function setMemberTeamAssignmentAction(input: {
   isHead: boolean;
 }): Promise<ActionResult> {
   try {
-    const ctx = await requireWorkspaceOwner();
+    const auth = await requireActionOwner();
+    if (!auth.ok) return { ok: false, error: auth.error };
+    const ctx = auth.ctx;
+
+    const parsed = setMemberTeamAssignmentSchema.safeParse(input);
+    if (!parsed.success) {
+      return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid team assignment.' };
+    }
+
     const admin = createAdminClient();
 
-    if (!input.assigned) {
+    if (!parsed.data.assigned) {
       const { error } = await admin
         .from('team_members')
         .delete()
-        .eq('team_id', input.teamId)
-        .eq('member_id', input.memberId);
+        .eq('team_id', parsed.data.teamId)
+        .eq('member_id', parsed.data.memberId);
       if (error) return { ok: false, error: safeErrorMessage(error) };
     } else {
+      // Ensure department head flag stays consistent with workspace role
+      if (parsed.data.isHead) {
+        const { data: targetMember } = await admin
+          .from('workspace_members')
+          .select('role, status')
+          .eq('id', parsed.data.memberId)
+          .maybeSingle();
+
+        if (!targetMember || targetMember.status !== 'active') {
+          return { ok: false, error: 'Only active workspace members can be designated as Team Head.' };
+        }
+        if (targetMember.role === 'member') {
+          return {
+            ok: false,
+            error: 'Promote this user to Team Head role before assigning department head permissions.',
+          };
+        }
+      }
+
       const { error } = await admin.from('team_members').upsert(
         {
-          team_id: input.teamId,
-          member_id: input.memberId,
-          is_head: input.isHead,
+          team_id: parsed.data.teamId,
+          member_id: parsed.data.memberId,
+          is_head: parsed.data.isHead,
           added_by: ctx.memberId,
         },
         { onConflict: 'team_id,member_id' }
@@ -305,9 +382,9 @@ export async function setMemberTeamAssignmentAction(input: {
     await recordAuditLog({
       actorId: ctx.memberId,
       actorUserId: ctx.userId,
-      action: input.assigned ? 'team_member.assigned' : 'team_member.removed',
+      action: parsed.data.assigned ? 'team_member.assigned' : 'team_member.removed',
       targetTable: 'team_members',
-      afterData: input,
+      afterData: parsed.data,
     });
 
     revalidatePath('/teams');

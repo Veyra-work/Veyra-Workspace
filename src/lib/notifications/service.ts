@@ -70,6 +70,10 @@ export async function dispatchNotification(input: DispatchInput): Promise<boolea
       .eq('id', input.recipientMemberId)
       .maybeSingle();
 
+    if (!member || member.status !== 'active') {
+      return false;
+    }
+
     const profileObj = member?.profiles as
       | { email: string; email_notifications: boolean; full_name: string }
       | { email: string; email_notifications: boolean; full_name: string }[]
@@ -128,16 +132,18 @@ export async function notifyTaskBlocked(params: {
   teamId: string;
   blockerReason: string;
   actorMemberId: string;
+  blockedEventKey?: string;
 }): Promise<void> {
   const admin = createAdminClient();
 
   const [{ data: heads }, { data: owners }] = await Promise.all([
     admin
       .from('team_members')
-      .select('member_id, workspace_members!inner(status)')
+      .select('member_id, workspace_members!inner(status, role)')
       .eq('team_id', params.teamId)
       .eq('is_head', true)
-      .eq('workspace_members.status', 'active'),
+      .eq('workspace_members.status', 'active')
+      .in('workspace_members.role', ['team_head', 'owner']),
     admin
       .from('workspace_members')
       .select('id')
@@ -157,7 +163,8 @@ export async function notifyTaskBlocked(params: {
     recipientIds.delete(params.actorMemberId);
   }
 
-  const eventStamp = Date.now();
+  // Prefer deterministic DB blocked_at timestamp (D-08) over Date.now()
+  const eventKey = params.blockedEventKey ?? new Date().toISOString();
   await Promise.all(
     Array.from(recipientIds).map((recipientId) =>
       dispatchNotification({
@@ -168,7 +175,7 @@ export async function notifyTaskBlocked(params: {
         entityType: 'task',
         entityId: params.taskId,
         actionUrl: `/tasks/${params.taskId}`,
-        dedupeKey: `task_blocked:${params.taskId}:${eventStamp}:${recipientId}`,
+        dedupeKey: `task_blocked:${params.taskId}:${eventKey}:${recipientId}`,
       })
     )
   );

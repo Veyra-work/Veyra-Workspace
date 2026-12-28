@@ -65,13 +65,14 @@ export async function GET(request: Request) {
     missingUpdatesCreated: 0,
   };
 
-  // 1. Tasks due tomorrow
+  // 1. Tasks due tomorrow (active owners only — TD-07)
   const { data: dueTomorrowTasks } = await admin
     .from('tasks')
-    .select('id, task_code, title, owner_id')
+    .select('id, task_code, title, owner_id, workspace_members!tasks_owner_id_fkey!inner(status)')
     .eq('due_date', tomorrow)
     .neq('status', 'done')
-    .not('owner_id', 'is', null);
+    .not('owner_id', 'is', null)
+    .eq('workspace_members.status', 'active');
 
   for (const tk of dueTomorrowTasks ?? []) {
     if (!tk.owner_id) continue;
@@ -88,13 +89,16 @@ export async function GET(request: Request) {
     if (created) summary.dueTomorrowCreated += 1;
   }
 
-  // 2. Overdue incomplete tasks (deduped once per calendar day)
+  // 2. Overdue incomplete tasks (deduped once per calendar day; active owners only — TD-07)
   const { data: overdueTasks } = await admin
     .from('tasks')
-    .select('id, task_code, title, owner_id, due_date')
+    .select(
+      'id, task_code, title, owner_id, due_date, workspace_members!tasks_owner_id_fkey!inner(status)'
+    )
     .lt('due_date', today)
     .neq('status', 'done')
-    .not('owner_id', 'is', null);
+    .not('owner_id', 'is', null)
+    .eq('workspace_members.status', 'active');
 
   for (const tk of overdueTasks ?? []) {
     if (!tk.owner_id || !tk.due_date) continue;
