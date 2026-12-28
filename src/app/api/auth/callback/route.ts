@@ -1,12 +1,11 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { sanitizeNextPath } from '@/lib/auth/redirects';
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get('code');
-  const rawNext = searchParams.get('next') ?? '/';
-  // Strictly allow relative internal redirects only (prevents open redirect attacks)
-  const safeNext = rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/';
+  const safeNext = sanitizeNextPath(searchParams.get('next'), origin);
 
   if (code) {
     const supabase = await createClient();

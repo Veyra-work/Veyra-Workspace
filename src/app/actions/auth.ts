@@ -135,7 +135,9 @@ export async function inspectInvitationToken(rawToken: string): Promise<
   };
 }
 
-export async function acceptInvitationAction(input: unknown): Promise<ActionResult> {
+export async function acceptInvitationAction(
+  input: unknown
+): Promise<ActionResult<{ signedIn: boolean }>> {
   if (!isSupabaseConfigured()) {
     return { ok: false, error: 'Workspace backend is not configured yet.' };
   }
@@ -239,20 +241,31 @@ export async function acceptInvitationAction(input: unknown): Promise<ActionResu
   const teamIds = new Set<string>([...(invite.initial_team_ids ?? []), ...headSet]);
 
   if (teamIds.size > 0) {
-    await admin.from('team_members').insert(
+    const { error: teamErr } = await admin.from('team_members').insert(
       Array.from(teamIds).map((teamId) => ({
         team_id: teamId,
         member_id: member.id,
-        is_head: headSet.has(teamId),
+        is_head: headSet.has(teamId) && invite.role !== 'member',
         added_by: invite.invited_by,
       }))
     );
+    if (teamErr) {
+      await admin.auth.admin.deleteUser(userId);
+      await releaseClaim();
+      return { ok: false, error: 'Could not assign initial department membership.' };
+    }
   }
 
-  await admin
+  const { error: linkErr } = await admin
     .from('invitations')
     .update({ accepted_user_id: userId })
     .eq('id', invite.id);
+
+  if (linkErr) {
+    await admin.auth.admin.deleteUser(userId);
+    await releaseClaim();
+    return { ok: false, error: 'Could not finalise invitation record.' };
+  }
 
   await recordAuditLog({
     actorId: member.id,
@@ -263,12 +276,18 @@ export async function acceptInvitationAction(input: unknown): Promise<ActionResu
     afterData: { email, role: invite.role },
   });
 
-  // Sign user directly into session
-  const supabase = await createClient();
-  await supabase.auth.signInWithPassword({
-    email,
-    password: parsed.data.password,
-  });
+  // Sign user directly into session; report clearly if manual sign-in is needed
+  let signedIn = false;
+  try {
+    const supabase = await createClient();
+    const { error: signInErr } = await supabase.auth.signInWithPassword({
+      email,
+      password: parsed.data.password,
+    });
+    signedIn = !signInErr;
+  } catch {
+    signedIn = false;
+  }
 
-  return { ok: true };
+  return { ok: true, data: { signedIn } };
 }

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import { AlertCircle, ArrowRight, CheckCircle2, KeyRound, Loader2, Mail } from 'lucide-react';
 import { sendMagicLinkAction, signInWithPasswordAction } from '@/app/actions/auth';
+import { sanitizeNextPath } from '@/lib/auth/redirects';
 import { Button, Eyebrow, Input, Label } from '@/components/ui/primitives';
 
 export function LoginForm({
@@ -40,7 +41,7 @@ export function LoginForm({
         setErrorMsg(res.error ?? 'Sign-in failed.');
         return;
       }
-      const target = nextPath.startsWith('/') && !nextPath.startsWith('//') ? nextPath : '/';
+      const target = sanitizeNextPath(nextPath, window.location.origin);
       router.replace(target);
       router.refresh();
     });
