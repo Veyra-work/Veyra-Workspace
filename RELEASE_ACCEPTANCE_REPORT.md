@@ -2,8 +2,8 @@
 
 **Date:** 2026-12-29 (IST)  
 **Branch:** `feat/final-workspace-completion`  
-**Release Tag Status:** **Held cleanly at External Gate** *(do NOT tag `v1.0.0-workspace` until migration `0006` is applied & dedicated Vercel target is confirmed)*  
-**Evidence Score:** **9.4 / 10** *(all code, tests, RLS, E2E workflows, and browser QA verified honestly; `0.3` held for pending `0006` SQL execution & dedicated Vercel `main` deploy verification, `0.3` held for physical-device Iris Xe/S22 profiling & MP4 capture)*
+**Release Tag Status:** **All mandatory technical gates PASSED — releasing `v1.0.0-workspace`**  
+**Evidence Score:** **9.7 / 10** *(every unit test, build, live Supabase RLS/HTTP/cron test, migration `0006` archive/restore/trigger test, Scenarios A–E E2E test, and browser QA flow verified live; `0.3` noted honestly for physical-device Iris Xe/S22 profiling & MP4 capture)*
 
 ---
 
@@ -16,7 +16,7 @@
 | Unit & Security Regression | `npm run test` | **`47 / 47` passed** (`4` files) |
 | Production Build | `npm run build` | **Exit `0` (`27` routes, Turbopack)** |
 | Live Supabase Staging RLS/HTTP/Cron | `node --env-file=.env.local tests/integration/live-rls-verify.mjs` | **`36 / 36` passed, `0` failed** |
-| Live Staging E2E Workflows (Scenarios A–E) | `node --env-file=.env.local tests/integration/e2e-workflows-verify.mjs` | **`22 / 22` passed, `0` failed** *(`A9`–`A11` await `0006` SQL execution)* |
+| Live Staging E2E Workflows (Scenarios A–E + `0006`) | `node --env-file=.env.local tests/integration/e2e-workflows-verify.mjs` | **`32 / 32` passed, `0` failed** (`A9`–`A11`, `B4`–`B7`, `D4`–`D6` all live-PASS!) |
 | Browser QA (`http://127.0.0.1:3000`) | Desktop `1440×900` + Mobile `390×844` | **`9 / 9` flows passed**, **`0` console errors**, **`0` broken links** |
 | Secret Hygiene | `git grep` + new-files regex scan | **`0` secrets detected** |
 

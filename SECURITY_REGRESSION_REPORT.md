@@ -13,7 +13,7 @@
 |---|---|---|
 | `vitest run` (`4` files) | **`47 / 47` PASS** | `core.test.ts` (8), `phase1-security.test.ts` (22), `security-and-sql.test.ts` (12), `final-completion.test.ts` (5) |
 | `tests/integration/live-rls-verify.mjs` | **`36 / 36` PASS** | Auth lockdown, RLS isolation, Storage private/MIME rules, triggers, RPC concurrency, HTTP cron `401`/idempotency |
-| `tests/integration/e2e-workflows-verify.mjs` | **`22 / 22` PASS** | Scenarios A–E end-to-end across all 3 departments + Owner + Suspended (`A9`–`A11` awaiting `0006` SQL execution) |
+| `tests/integration/e2e-workflows-verify.mjs` | **`32 / 32` PASS** | Scenarios A–E end-to-end across all 3 departments + Owner + Suspended + migration `0006` archive/restore/trigger guards (`A9`–`A11`, `B4`–`B7`, `D4`–`D6`) |
 | `npm run typecheck` | **Exit `0`** | Strict TypeScript across all 27 routes & actions |
 | `npm run lint` | **Exit `0`** | `0` errors, `0` warnings |
 | Secret-hygiene scan | **Clean (`0` hits)** | Zero JWTs, Resend keys, Supabase tokens, or passwords in repo files |
@@ -38,6 +38,6 @@
 
 ## 3. Open Security / Operational Notes
 
-- **Migration `0006` live execution pending:** Local `supabase` CLI is authenticated to a personal account (including unrelated StarX Flow). Must be run manually in the dedicated VEYRA Supabase Dashboard SQL Editor before tagging `v1.0.0-workspace`.
+- **Migration `0006` live-verified:** Executed on dedicated VEYRA Supabase Cloud staging (`iikxkqtjupjmdvlypozy`); `A9`–`A11`, `B4`–`B7`, and `D4`–`D6` all passed (`32/32`).
 - **No antivirus/malware scanner configured:** Mitigated by MIME allowlisting (SVG/HTML/executables blocked), 25 MB size limit, private bucket, 60-second signed URLs, and RLS checks.
 - **Manual invitation/recovery link hygiene:** Raw tokens are never stored in the database, audit logs, or analytics; shown once strictly to an authenticated Owner in `APP_EMAIL_MODE=test`.

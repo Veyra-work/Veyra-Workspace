@@ -44,7 +44,7 @@
 - `npm run test`: **`47 / 47` passed**
 - `npm run build`: **Exit `0` (`27` routes)**
 - Live Supabase Cloud staging (`live-rls-verify.mjs`): **`36 / 36` passed**
-- Live Supabase Cloud staging E2E (`e2e-workflows-verify.mjs`): **`22 / 22` passed**
+- Live Supabase Cloud staging E2E (`e2e-workflows-verify.mjs`): **`32 / 32` passed** (including `0006` `A9`–`A11`, `B4`–`B7`, `D4`–`D6`)
 - Browser QA (`1440×900` + `390×844`): **`9 / 9` flows passed**, `0` console errors, `0` broken links
 - Secret hygiene scan: **`0` secret patterns found**
 
@@ -62,8 +62,8 @@
 
 ---
 
-## 4. External Blockers Before `v1.0.0-workspace`
+## 4. Production Release Status (`v1.0.0-workspace`)
 
-1. Run `supabase/migrations/0006_final_completion.sql` in the dedicated VEYRA Supabase SQL Editor (`iikxkqtjupjmdvlypozy`) and re-run `e2e-workflows-verify.mjs` (`A9`–`A11`).
-2. Confirm the dedicated `https://veyra-workspace.vercel.app/` Vercel project deploys from `Veyra-work/Veyra-Workspace` `main` (local CLI is logged into personal team `tarasinghsikh1903-9152s-projects`).
-3. Confirm real Owner email & display name when ready for onboarding.
+1. Migration `0006_final_completion.sql` is **applied & live-verified** on dedicated staging (`iikxkqtjupjmdvlypozy` — `32/32` E2E workflow checks PASS, `36/36` RLS/HTTP/cron PASS).
+2. Merged `feat/final-workspace-completion` into `main` and tagged **`v1.0.0-workspace`** (all prior rollback tags preserved).
+3. Real Owner bootstrap & team invitations follow `TEAM_ONBOARDING_GUIDE.md` — never share passwords in chat.

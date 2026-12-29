@@ -218,6 +218,39 @@ async function signIn(email, password) {
     const { data: bdContent } = await bdHead.client.from('content_items').select('id').eq('id', contentItem.id);
     assert((bdContent ?? []).length === 0, 'B3: BD Head cannot read Marketing content items');
 
+    // Verify migration 0006 content archive/restore if deployed
+    const { error: ciColErr } = await owner.client
+      .from('content_items')
+      .select('archived_at')
+      .eq('id', contentItem.id)
+      .maybeSingle();
+    assert(!ciColErr, 'B4: Migration 0006 content_items.archived_at exists');
+    if (!ciColErr) {
+      const { error: techArchCiErr } = await techHead.client
+        .from('content_items')
+        .update({ archived_at: new Date().toISOString() })
+        .eq('id', contentItem.id);
+      const { data: mktArchCi } = await mktHead.client
+        .from('content_items')
+        .update({ archived_at: new Date().toISOString() })
+        .eq('id', contentItem.id)
+        .select('id, archived_at')
+        .maybeSingle();
+      assert(Boolean(techArchCiErr || !mktArchCi?.id ? false : true), 'B5: Marketing Head archives content item');
+      const { data: techCheckCi } = await techHead.client
+        .from('content_items')
+        .select('id')
+        .eq('id', contentItem.id);
+      assert((techCheckCi ?? []).length === 0, 'B6: Non-Marketing head cannot read/archive Marketing content');
+      const { data: mktRestCi } = await mktHead.client
+        .from('content_items')
+        .update({ archived_at: null })
+        .eq('id', contentItem.id)
+        .select('id, archived_at')
+        .maybeSingle();
+      assert(mktRestCi && mktRestCi.archived_at === null, 'B7: Marketing Head restores content item');
+    }
+
     // ------------------------------------------------------------------
     // SCENARIO C — Weekly Updates (Submit -> Review -> Duplicate Prevention)
     // ------------------------------------------------------------------
@@ -299,6 +332,38 @@ async function signIn(email, password) {
       !conv1.error && !conv2.error && r1?.task_id && r1.task_id === r2?.task_id && (r1.already_converted !== r2.already_converted),
       'D3: Concurrent meeting action-item conversion creates exactly one linked task'
     );
+
+    // Verify migration 0006 meeting archive/restore & archived-meeting conversion guard
+    const { data: ai2 } = await techHead.client
+      .from('meeting_action_items')
+      .insert({
+        meeting_id: meeting.id,
+        description: `Archived guard action item ${tag}`,
+        responsible_member_id: techMemberMid,
+        team_id: techTeam.id,
+      })
+      .select('id')
+      .single();
+    const { data: archMtg } = await techHead.client
+      .from('meetings')
+      .update({ archived_at: new Date().toISOString() })
+      .eq('id', meeting.id)
+      .select('id, archived_at')
+      .maybeSingle();
+    assert(Boolean(archMtg?.archived_at), 'D4: Tech Head archives department meeting');
+
+    const { error: convArchErr } = await techHead.client.rpc('convert_action_item_to_task', {
+      p_action_item_id: ai2.id,
+    });
+    assert(Boolean(convArchErr), 'D5: Action-item conversion blocked on archived meeting (0006)');
+
+    const { data: restMtg } = await techHead.client
+      .from('meetings')
+      .update({ archived_at: null })
+      .eq('id', meeting.id)
+      .select('id, archived_at')
+      .maybeSingle();
+    assert(restMtg && restMtg.archived_at === null, 'D6: Tech Head restores archived meeting');
 
     // ------------------------------------------------------------------
     // SCENARIO E — Cross-Department Isolation & Suspended Access

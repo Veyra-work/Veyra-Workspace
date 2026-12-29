@@ -233,7 +233,7 @@ CREATE TYPE delivery_status AS ENUM ('queued', 'sent', 'failed', 'suppressed_dev
 - Added `public.is_meeting_participant(p_meeting_id uuid)` `SECURITY DEFINER` helper.
 - Updated `meetings_select` policy to inspect the row's columns directly (plus explicit `is_active_member()` guard), fixing PostgreSQL `INSERT ... RETURNING` failures caused by calling `STABLE` `can_view_meeting(id)` on new rows.
 
-### Migration `0006_final_completion.sql` *(Forward Migration — Ready for Staging & Production SQL Editor)*
+### Migration `0006_final_completion.sql` *(Applied & Live-Verified on Staging — `32/32` E2E PASS)*
 - Added nullable recoverable archive columns + partial indexes to:
   - `public.tasks`: `archived_at timestamptz`, `archived_by uuid REFERENCES workspace_members(id)` (`tasks_active_team_status_pos_idx`, `tasks_archived_at_idx`)
   - `public.content_items`: `archived_at timestamptz`, `archived_by uuid REFERENCES workspace_members(id)` (`content_items_active_scheduled_idx`)
