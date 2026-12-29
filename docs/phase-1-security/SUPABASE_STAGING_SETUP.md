@@ -33,7 +33,8 @@ Run these files **one by one in exact order** against the clean staging database
 2. `supabase/migrations/0002_rls_and_triggers.sql` — RLS enabled on all 21 tables, helper functions, task/owner triggers, private `workspace-attachments` bucket
 3. `supabase/migrations/0003_rpcs.sql` — `convert_action_item_to_task`, `mark_all_notifications_read`, weekly update/notification/profile triggers
 4. `supabase/migrations/0004_phase1_security_hardening.sql` — `attachment_upload_intents` table + RLS, registered-only `storage_attachments_select`, immutability & cross-team triggers (`meetings`, `task_comments`, `tasks` provenance, `content_items`, `weekly_updates`, `profiles`, `team_goals`), `invitations_head_teams_subset_chk`, hardened `convert_action_item_to_task`, least-privilege `REVOKE`/`GRANT`
-5. `supabase/seed.sql` — singleton `workspace_settings` (`Asia/Kolkata`) + 3 empty teams (**Tech & Product**, **Business Development**, **Marketing**)
+5. `supabase/migrations/0005_meetings_select_returning_fix.sql` — fixes `meetings_select` for `INSERT ... RETURNING` via `is_meeting_participant(uuid)` helper + direct column predicates (discovered during Phase 1.1 live staging verification)
+6. `supabase/seed.sql` — singleton `workspace_settings` (`Asia/Kolkata`) + 3 empty teams (**Tech & Product**, **Business Development**, **Marketing**)
 
 *(To also test the **upgrade path**, you may optionally pause after `0003` + `seed.sql` to verify tables exist, then apply `0004` cleanly and confirm zero errors.)*
 

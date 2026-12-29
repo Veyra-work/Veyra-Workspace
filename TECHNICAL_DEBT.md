@@ -1,10 +1,10 @@
 # VEYRA Workspace — Technical Debt & Risk Ledger (`TECHNICAL_DEBT.md`)
 
-**Updated:** 2026-12-28 (IST) — Post-Phase 1 Security Hardening (`feat/phase-1-security-hardening`)
+**Updated:** 2026-12-29 (IST) — Post-Phase 1.1 Live Supabase Cloud Staging Verification (`feat/phase-1-security-hardening`)
 
 ---
 
-## 1. Phase 1 Security Findings (Resolved in Code / SQL — Live Postgres `UNVERIFIED`)
+## 1. Phase 1 & 1.1 Security Findings (Verified Against Live Staging — `36/36` + `11/11` `0005` Isolation)
 
 | ID | Original Issue | Phase 1 Status |
 |---|---|---|
@@ -13,7 +13,7 @@
 | **TD-03** | `proxy.ts` dropped cleared sign-out cookies on redirect/`403` | **Resolved** (`copyResponseCookies` on all error/redirect exits) |
 | **TD-04** | Non-canonical `parseStorageEntity` validation | **Resolved** (`src/lib/storage/paths.ts` + removed legacy `storagePath` download mode) |
 | **TD-05** | Content upload permission wider than RLS | **Resolved** (aligned with `content_items_update` RLS) |
-| **TD-06** | Missing immutability/cross-team RLS & triggers | **Resolved in `0004`** (live Postgres execution **UNVERIFIED**) |
+| **TD-06** | Missing immutability/cross-team RLS & triggers | **Resolved & Live-Verified (`0004`/`0005`)** (`TD-06a` meeting move + `TD-06b` comment `author_id` + `0005` isolation `11/11` PASS) |
 | **TD-07** | Cron reminders alerted suspended/removed task owners | **Resolved** (active-owner join + `dispatchNotification` guard) |
 | **TD-08** | Daily cron (`0 3 * * *` / `08:30 IST`) delays Friday `18:00 IST` alerts | **Deferred to Phase 5** (Hobby compatibility — documented in `PHASE_1_REMAINING_RISKS.md`) |
 | **TD-09** | Silent 0-row RLS updates returned `{ ok: true }` | **Resolved** (`.select('id').maybeSingle()` across all mutating actions) |
@@ -23,7 +23,8 @@
 | **TD-13** | `inviteMemberAction` returned `inviteUrl` on prod failures | **Resolved** (strictly non-prod `suppressed_dev_filter` only) |
 | **TD-14** | `Date.now()` dedupe key & missing role check in `notifyTaskBlocked` | **Resolved** (`wm.role IN ('team_head','owner')` + DB `blocked_at` / `updated_at` key) |
 | **TD-15** | Missing head-team subset check on invites | **Resolved** (`createInviteSchema` `.refine()` + DB `invitations_head_teams_subset_chk`) |
-| **NEW-01..10** | Unregistered Storage paths, `SECURITY DEFINER` grants, RPC assignee check, meeting/task cross-team checks, `/\` redirect, `search_path`, `NEXT_REDIRECT` in `try/catch`, `isSupabaseConfigured`, audit redaction | **Resolved** (see `PHASE_1_SECURITY_CLOSURE_REPORT.md`; live Postgres **UNVERIFIED**) |
+| **NEW-01..10** | Unregistered Storage paths, `SECURITY DEFINER` grants, RPC assignee check, meeting/task cross-team checks, `/\` redirect, `search_path`, `NEXT_REDIRECT` in `try/catch`, `isSupabaseConfigured`, audit redaction | **Resolved & Live-Verified** (see `PHASE_1_SECURITY_CLOSURE_REPORT.md`) |
+| **NEW-11** | `meetings_select` called `STABLE` `can_view_meeting(id)` querying `meetings`, blocking `INSERT ... RETURNING` with `42501` | **Resolved & Live-Verified (`0005`)** (`is_meeting_participant(uuid)` + direct predicates; `11/11` isolation checks PASS) |
 
 ---
 
@@ -47,4 +48,4 @@
 
 - **Unused packages (`package.json`):** `react-hook-form`, `@hookform/resolvers`, and 8 of 9 `@radix-ui/*` packages (only `@radix-ui/react-slot` imported).
 - **Non-blocking warnings:** `eslint@9.39.5` deprecation, Vite CJS notice on `vitest.config.ts`, parent lockfile notice (`C:\Users\taras\Documents`).
-- **Doc drift:** `DEPLOYMENT_GUIDE.md:95` mentions hourly cron; `DATABASE_SCHEMA.md` predates `0004_phase1_security_hardening.sql`.
+- **Doc drift:** `DEPLOYMENT_GUIDE.md:95` mentions hourly cron; `DATABASE_SCHEMA.md` predates `0004_phase1_security_hardening.sql` and `0005_meetings_select_returning_fix.sql`.

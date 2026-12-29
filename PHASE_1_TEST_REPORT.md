@@ -1,6 +1,6 @@
 # VEYRA Workspace — Phase 1 Test & Verification Report (`PHASE_1_TEST_REPORT.md`)
 
-**Date:** 2026-12-28 (IST)  
+**Date:** 2026-12-29 (IST)  
 **Branch:** `feat/phase-1-security-hardening`
 
 ---
@@ -12,29 +12,22 @@
 | TypeScript | `npm run typecheck` | `0` | Clean (`strict`, `noUncheckedIndexedAccess`) |
 | ESLint | `npm run lint` | `0` | `0` errors, `0` warnings |
 | Automated Tests | `npm run test` | `0` | **42 / 42 passed** (`core.test.ts`: 8, `phase1-security.test.ts`: 22, `security-and-sql.test.ts`: 12; non-blocking Vite CJS notice on `vitest.config.ts`) |
-| Production Build | `npm run build` | `0` | **27 routes** + `ƒ Proxy (Middleware)` compiled via Turbopack |
+| Production Build | `npm run build` | `0` | **27 routes** + `ƒ Proxy (Middleware)` compiled via Turbopack (rebuilt cleanly against `.env.local`) |
 | Demo Isolation Scan | PowerShell `Select-String` across `src/app/demo`, `src/components/features/demo`, `src/lib/demo` | `0` | **0 real imports** (only 2 explanatory UI prose strings referencing Supabase) |
-| Live PostgreSQL / RLS | `tests/integration/live-rls-verify.mjs` | **UNVERIFIED** | Not executed — see Section 2 |
+| Live Supabase Cloud Staging | `node --env-file=.env.local tests/integration/live-rls-verify.mjs` | `0` | **36 / 36 passed, 0 failed** against `iikxkqtjupjmdvlypozy` (`ap-south-1`) + local Next.js server |
 
 ---
 
-## 2. Isolated PostgreSQL 17.12 Environment Investigation
+## 2. Phase 1.1 Live Supabase Cloud Staging Verification (`PD-01` Cloud-Only)
 
-Checked read-only without modifying any system software or StarX Flow setup:
-- `C:\Program Files\PostgreSQL`: **Not present**
-- `docker`: **Not installed**
-- `psql` / `postgres` / `pg_ctl`: **Not installed**
-- `supabase` CLI: Present (`C:\Users\taras\scoop\shims\supabase.exe`), requires Docker to launch local containers
-- `wsl -l -v`: Only `StarX-SXIE-Verify` (Stopped, WSL2) — **belongs to StarX Flow, strictly untouched**
-- Package managers present on host: `winget`, `scoop`
-
-**Honest Verdict:** Executable PostgreSQL 17.12 / RLS verification is **`UNVERIFIED`**. No live database was touched and no results were fabricated.
-
-### Recommended Dedicated Setup for Phase 2 (Isolated from StarX Flow)
-Either:
-1. Create a **separate** WSL2 instance (e.g., `VEYRA-PG17-Verify`) with PostgreSQL 17.12 and run `0001..0004.sql` + `seed.sql` inside a disposable database, **OR**
-2. Install Docker Desktop to run `supabase start` using `supabase/config.toml` locally, **OR**
-3. Provision a dedicated disposable Supabase staging project (`ap-south-1` / Mumbai) and execute `node --env-file=.env.local tests/integration/live-rls-verify.mjs` with test accounts.
+Per `DECISIONS.md` (`PD-01` Supabase Cloud + Vercel + GitHub only; zero Docker/WSL2/local PostgreSQL installs), verification ran against the dedicated **Supabase Cloud staging project** (`https://iikxkqtjupjmdvlypozy.supabase.co`, `ap-south-1`):
+- **Schema & Seed:** All **22/22** application tables present (`attachment_upload_intents` + original 21), `workspace_settings` (`Asia/Kolkata`), 3 teams (`tech-product`, `business-development`, `marketing`), `disable_signup: true`.
+- **Storage:** `workspace-attachments` bucket verified `public: false`, `26214400` byte (25 MB) limit, `12` allowed MIME types; `image/svg+xml` rejected.
+- **Synthetic Test Actors (7):** Owner, Tech Head, BD Head, Marketing Head, Tech Member, Marketing Member, Suspended Member (`@veyra.invalid`, random passwords stored solely in gitignored `.env.local`). Zero leftover test rows in `tasks`, `meetings`, `notifications`, `task_attachments` after cleanup.
+- **Initial Run (`30 passed, 2 failed`):** Caught genuine PostgreSQL RLS bug (`NEW-11`) — `meetings_select` called `can_view_meeting(id)` (`STABLE SECURITY DEFINER` querying `meetings`), causing `INSERT ... RETURNING` to fail with `42501` even for Owner/Team Heads.
+- **Fix:** Added forward migration `supabase/migrations/0005_meetings_select_returning_fix.sql` (`is_meeting_participant(uuid)` helper + direct column predicates on `meetings_select`, least-privilege `REVOKE`/`GRANT`).
+- **Re-run after `0005` (`36 passed, 0 failed`):** All Auth, RBAC, cross-team, BD/Marketing Head, suspended member, `attachment_upload_intents`, `task_attachments` impersonation & 0-row delete, comment `author_id` immutability, meeting create (`INSERT ... RETURNING`), `TD-06a` cross-team meeting reassignment, `TD-15` invitation head-team subset CHECK, notification `title` tampering, Realtime subscription, private Storage & SVG rejection, concurrent `convert_action_item_to_task` idempotency, `NEW-03` invalid cross-team assignee guard, and cron `401`/double-run idempotency checks **PASSED**.
+- **Additional HTTP & RPC Probes:** `/api/files/signed-url` returns `401` (both unauth and legacy `storagePath`), `/login` `200`, `/demo` `200`, `/tasks` `307` → `/login?next=%2Ftasks`; `anon` RPC calls to `mark_all_notifications_read`, `is_workspace_owner`, `is_meeting_participant` return `42501`; suspended user `is_workspace_owner() = false`, `is_active_member() = false`, `mark_all_notifications_read() = 0`.
 
 ---
 

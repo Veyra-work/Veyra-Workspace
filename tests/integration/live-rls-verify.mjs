@@ -187,10 +187,10 @@ async function signIn(email, password) {
     }
 
     // ------------------------------------------------------------------
-    // 3b. Phase 1.1 Migration 0004 guards (meeting move, intents RLS, invite CHECK)
+    // 3b. Phase 1.1 Migration 0004 & 0005 guards (meeting create/move, intents RLS, invite CHECK)
     // ------------------------------------------------------------------
     if (mktTeam && techTeam && mktTeam.id !== techTeam.id) {
-      const { data: techMeeting } = await owner.client
+      const { data: techMeeting, error: techMeetingErr } = await owner.client
         .from('meetings')
         .insert({
           title: `${tag} guard meeting`,
@@ -199,6 +199,10 @@ async function signIn(email, password) {
         })
         .select('id')
         .single();
+      assert(
+        !techMeetingErr && Boolean(techMeeting?.id),
+        `Owner can create meeting with INSERT ... RETURNING (0005 fix)${techMeetingErr ? `: ${techMeetingErr.message}` : ''}`
+      );
       if (techMeeting?.id) {
         cleanup.push(() => owner.client.from('meetings').delete().eq('id', techMeeting.id));
         const { error: moveErr } = await head.client
@@ -323,8 +327,20 @@ async function signIn(email, password) {
         assert(Boolean(cTamperErr), 'Comment author_id tampering blocked by trigger');
       }
 
-      // Unauthorised attachment delete leaves DB row intact (TD-02)
-      const { data: attRow } = await owner.client
+      // Attachment impersonation blocked even for Owner; valid upload by head cannot be deleted by member (TD-02)
+      const { error: forgeAttErr } = await owner.client
+        .from('task_attachments')
+        .insert({
+          task_id: createdTask.id,
+          uploaded_by: headRow?.id,
+          storage_path: `tasks/${createdTask.id}/00000000-0000-4000-8000-000000000099-forge.pdf`,
+          file_name: 'forge.pdf',
+          mime_type: 'application/pdf',
+          size_bytes: 128,
+        });
+      assert(Boolean(forgeAttErr), 'Attachment uploaded_by impersonation blocked by RLS');
+
+      const { data: attRow, error: attInsertErr } = await head.client
         .from('task_attachments')
         .insert({
           task_id: createdTask.id,
@@ -336,6 +352,10 @@ async function signIn(email, password) {
         })
         .select('id')
         .single();
+      assert(
+        !attInsertErr && Boolean(attRow?.id),
+        `Team Head inserts own attachment metadata row${attInsertErr ? `: ${attInsertErr.message}` : ''}`
+      );
       if (attRow?.id) {
         const { data: delAttempt } = await member.client
           .from('task_attachments')
@@ -390,7 +410,25 @@ async function signIn(email, password) {
     // ------------------------------------------------------------------
     // 7. Weekly update reviewer immutability & notification read_at guard
     // ------------------------------------------------------------------
-    const { data: myNotifs } = await member.client.from('notifications').select('id').limit(1);
+    let { data: myNotifs } = await member.client.from('notifications').select('id').limit(1);
+    if ((!myNotifs || myNotifs.length === 0) && admin && memberRow?.id) {
+      const { data: seededNotif, error: nSeedErr } = await admin
+        .from('notifications')
+        .insert({
+          recipient_id: memberRow.id,
+          type: 'task_assigned',
+          title: `${tag} notif`,
+          body: 'Synthetic verification notification.',
+          dedupe_key: `verify:${tag}:${memberRow.id}`,
+        })
+        .select('id')
+        .single();
+      if (!nSeedErr && seededNotif?.id) {
+        myNotifs = [seededNotif];
+        cleanup.push(() => admin.from('notifications').delete().eq('id', seededNotif.id));
+      }
+    }
+    assert(Boolean(myNotifs?.[0]?.id), 'Member can read own notification row');
     if (myNotifs?.[0]) {
       const { error: nErr } = await member.client
         .from('notifications')
@@ -402,7 +440,7 @@ async function signIn(email, password) {
     // ------------------------------------------------------------------
     // 8. Concurrent meeting action-item -> task conversion duplicate guard
     // ------------------------------------------------------------------
-    const { data: meeting } = await owner.client
+    const { data: meeting, error: meetingErr } = await owner.client
       .from('meetings')
       .insert({
         title: `${tag} meeting`,
@@ -412,10 +450,15 @@ async function signIn(email, password) {
       .select('id')
       .single();
 
+    assert(
+      !meetingErr && Boolean(meeting?.id),
+      `Owner creates meeting for conversion test${meetingErr ? `: ${meetingErr.message}` : ''}`
+    );
+
     if (meeting?.id) {
       cleanup.push(() => owner.client.from('meetings').delete().eq('id', meeting.id));
 
-      const { data: actionItem } = await owner.client
+      const { data: actionItem, error: actionErr } = await owner.client
         .from('meeting_action_items')
         .insert({
           meeting_id: meeting.id,
@@ -426,6 +469,11 @@ async function signIn(email, password) {
         .select('id')
         .single();
 
+      assert(
+        !actionErr && Boolean(actionItem?.id),
+        `Owner creates meeting action item${actionErr ? `: ${actionErr.message}` : ''}`
+      );
+
       if (actionItem?.id) {
         const [r1, r2] = await Promise.all([
           owner.client.rpc('convert_action_item_to_task', { p_action_item_id: actionItem.id }),
@@ -435,6 +483,29 @@ async function signIn(email, password) {
         const id2 = r2.data?.[0]?.task_id;
         assert(Boolean(id1) && id1 === id2, 'Concurrent action-item conversion creates exactly 1 task');
         if (id1) cleanup.push(() => owner.client.from('tasks').delete().eq('id', id1));
+      }
+
+      // Cross-team invalid assignee guard in convert_action_item_to_task (NEW-03)
+      if (mktTeam && techTeam && mktTeam.id !== techTeam.id) {
+        const { data: badActionItem } = await owner.client
+          .from('meeting_action_items')
+          .insert({
+            meeting_id: meeting.id,
+            description: `${tag} invalid cross-team assignee`,
+            team_id: mktTeam.id,
+            responsible_member_id: memberRow?.id ?? null,
+          })
+          .select('id')
+          .single();
+        if (badActionItem?.id) {
+          const { error: badConvErr } = await owner.client.rpc('convert_action_item_to_task', {
+            p_action_item_id: badActionItem.id,
+          });
+          assert(
+            Boolean(badConvErr),
+            'convert_action_item_to_task rejects assignee outside target team (NEW-03)'
+          );
+        }
       }
     }
 
