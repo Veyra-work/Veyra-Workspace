@@ -21,7 +21,7 @@ export default function ForgotPasswordPage() {
           Back to sign in
         </Link>
         <div>
-          <Eyebrow>Account Access</Eyebrow>
+          <Eyebrow surface="dark">Account Access</Eyebrow>
           <h1
             className="mt-1.5 text-3xl font-medium text-[#F4EFE3]"
             style={{ fontFamily: 'var(--font-display)' }}

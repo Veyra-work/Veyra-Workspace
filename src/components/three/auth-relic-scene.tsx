@@ -21,15 +21,22 @@ function RelicAssembly({ tier, mode, paused }: RelicProps) {
   const rootRef = useRef<THREE.Group>(null);
   const ribbonsRef = useRef<THREE.Group>(null);
   const coreRef = useRef<THREE.Mesh>(null);
-  const { pointer } = useThree();
+  const { pointer, invalidate } = useThree();
 
   const mats = useMemo(() => createVeyraMaterials(tier), [tier]);
   const geo = useMemo(() => {
-    const leftRibbon = buildConvergenceRibbonGeometry(1);
-    const rightRibbon = buildConvergenceRibbonGeometry(-1);
-    const knot = new THREE.TorusKnotGeometry(0.76, 0.19, tier === 'high' ? 144 : 84, tier === 'high' ? 24 : 16, 2, 3);
-    const outerRing = new THREE.TorusGeometry(1.75, 0.018, 16, 96);
-    const innerRing = new THREE.TorusGeometry(1.38, 0.012, 12, 72);
+    const leftRibbon = buildConvergenceRibbonGeometry(1, tier);
+    const rightRibbon = buildConvergenceRibbonGeometry(-1, tier);
+    const knot = new THREE.TorusKnotGeometry(
+      0.66,
+      0.16,
+      tier === 'high' ? 128 : 72,
+      tier === 'high' ? 22 : 14,
+      2,
+      3
+    );
+    const outerRing = new THREE.TorusGeometry(1.56, 0.016, 14, tier === 'high' ? 96 : 64);
+    const innerRing = new THREE.TorusGeometry(1.24, 0.011, 12, tier === 'high' ? 72 : 48);
     return { leftRibbon, rightRibbon, knot, outerRing, innerRing };
   }, [tier]);
 
@@ -44,58 +51,65 @@ function RelicAssembly({ tier, mode, paused }: RelicProps) {
     };
   }, [mats, geo]);
 
-  // Smoothly transition ribbons & core glow when switching Login <-> Invite
+  // Properly scoped GSAP context — kills all active tweens on unmount or mode change (UI-09 fix)
   useEffect(() => {
     if (!ribbonsRef.current) return;
-    gsap.to(ribbonsRef.current.rotation, {
-      y: mode === 'invite' ? 0.42 : 0,
-      z: mode === 'invite' ? 0.14 : 0,
-      duration: 0.8,
-      ease: 'power3.out',
+    const ctx = gsap.context(() => {
+      if (ribbonsRef.current) {
+        gsap.to(ribbonsRef.current.rotation, {
+          y: mode === 'invite' ? 0.36 : 0,
+          z: mode === 'invite' ? 0.1 : 0,
+          duration: 0.72,
+          ease: 'power3.out',
+          onUpdate: () => invalidate(),
+        });
+      }
+      gsap.to(mats.smokedCore, {
+        emissiveIntensity: mode === 'invite' ? 0.28 : 0.14,
+        duration: 0.72,
+        ease: 'power2.out',
+        onUpdate: () => invalidate(),
+      });
     });
-    gsap.to(mats.smokedCore, {
-      emissiveIntensity: mode === 'invite' ? 0.22 : 0.08,
-      duration: 0.8,
-      ease: 'power2.out',
-    });
-  }, [mode, mats]);
+    return () => ctx.revert();
+  }, [mode, mats, invalidate]);
+
+  // Keep pointer parallax responsive even when idle spin is paused
+  useEffect(() => {
+    if (!paused) return;
+    const onMove = () => invalidate();
+    window.addEventListener('pointermove', onMove, { passive: true });
+    return () => window.removeEventListener('pointermove', onMove);
+  }, [paused, invalidate]);
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
     if (!rootRef.current || !ribbonsRef.current || !coreRef.current) return;
 
-    // Gentle damped pointer parallax (even subtle while composed)
     const targetRotY = pointer.x * 0.16;
     const targetRotX = -pointer.y * 0.09;
-    rootRef.current.rotation.y = THREE.MathUtils.damp(rootRef.current.rotation.y, targetRotY, 3.2, dt);
-    rootRef.current.rotation.x = THREE.MathUtils.damp(rootRef.current.rotation.x, targetRotX, 3.2, dt);
+    rootRef.current.rotation.y = THREE.MathUtils.damp(rootRef.current.rotation.y, targetRotY, 3.6, dt);
+    rootRef.current.rotation.x = THREE.MathUtils.damp(rootRef.current.rotation.x, targetRotX, 3.6, dt);
 
     if (!paused) {
       const t = state.clock.getElapsedTime();
-      rootRef.current.position.y = Math.sin(t * 0.72) * 0.08;
-      coreRef.current.rotation.y += dt * 0.18;
-      coreRef.current.rotation.x = Math.sin(t * 0.42) * 0.12 + 0.28;
-      ribbonsRef.current.rotation.z += dt * 0.03;
+      rootRef.current.position.y = Math.sin(t * 0.72) * 0.07;
+      coreRef.current.rotation.y += dt * 0.2;
+      coreRef.current.rotation.x = Math.sin(t * 0.42) * 0.1 + 0.26;
+      ribbonsRef.current.rotation.z += dt * 0.028;
     }
   });
 
   return (
-    <group ref={rootRef} scale={tier === 'high' ? 1.0 : 0.9}>
-      {/* Central translucent sapphire optical torus knot */}
+    <group ref={rootRef} scale={tier === 'high' ? 0.92 : 0.86}>
       <mesh ref={coreRef} geometry={geo.knot} material={mats.sapphireGlass} />
-
-      {/* Warm smoked core anchor */}
-      <mesh scale={0.44} material={mats.smokedCore}>
+      <mesh scale={0.42} material={mats.smokedCore}>
         <octahedronGeometry args={[0.9, 1]} />
       </mesh>
-
-      {/* Dual converging brushed champagne-gold ribbons */}
       <group ref={ribbonsRef}>
         <mesh geometry={geo.leftRibbon} material={mats.gold} />
         <mesh geometry={geo.rightRibbon} material={mats.goldRim} />
       </group>
-
-      {/* Architectural calibration rings */}
       <mesh geometry={geo.outerRing} material={mats.goldRim} rotation={[1.15, 0.35, 0]} />
       <mesh geometry={geo.innerRing} material={mats.sapphireGlass} rotation={[-0.75, 0.42, 0.2]} />
     </group>
@@ -126,7 +140,7 @@ export default function AuthRelicScene({
   return (
     <Canvas
       dpr={getDprRange(tier)}
-      camera={{ position: [0, 0.15, 5.2], fov: 36 }}
+      camera={{ position: [0, 0.08, 5.6], fov: 36 }}
       frameloop={tabActive && !paused ? 'always' : 'demand'}
       gl={{
         antialias: tier === 'high',
@@ -135,7 +149,7 @@ export default function AuthRelicScene({
       }}
       onCreated={({ gl }) => {
         gl.toneMapping = THREE.ACESFilmicToneMapping;
-        gl.toneMappingExposure = 1.08;
+        gl.toneMappingExposure = 1.18;
         gl.domElement.addEventListener(
           'webglcontextlost',
           (event) => {
@@ -148,46 +162,19 @@ export default function AuthRelicScene({
       }}
       className="h-full w-full"
     >
-      <ambientLight intensity={0.28} color="#9AC5D6" />
-      <hemisphereLight args={['#245E73', '#071015', 0.55]} />
-      <directionalLight position={[4, 5, 4]} intensity={2.0} color="#F7E4B6" />
-      <directionalLight position={[-4.5, 2, -3]} intensity={1.3} color="#6EC0D8" />
-      <pointLight position={[0, -2.5, 2.5]} intensity={0.9} color="#C9A96B" distance={8} />
+      <ambientLight intensity={0.42} color="#B8DAE8" />
+      <hemisphereLight args={['#3A8CA8', '#0B1D27', 0.72]} />
+      <directionalLight position={[4.5, 5, 4.5]} intensity={2.4} color="#FFF0C8" />
+      <directionalLight position={[-4.5, 2.5, -2.5]} intensity={1.7} color="#8BD3E6" />
+      <pointLight position={[0, -2.2, 2.8]} intensity={1.25} color="#E6D29F" distance={9} />
 
-      {/* Local procedural studio HDRI Lightformers — zero external CDN failure risk */}
+      {/* 5-panel procedural studio softboxes — zero CDN downloads */}
       <Environment resolution={tier === 'high' ? 256 : 128} frames={1}>
-        <Lightformer
-          form="rect"
-          intensity={2.8}
-          color="#FFF1CC"
-          scale={[6, 2.5, 1]}
-          position={[4, 3, 4]}
-          target={[0, 0, 0]}
-        />
-        <Lightformer
-          form="ring"
-          intensity={2.0}
-          color="#7BD2EC"
-          scale={5}
-          position={[-4, 2, -3]}
-          target={[0, 0, 0]}
-        />
-        <Lightformer
-          form="circle"
-          intensity={1.5}
-          color="#D5B26E"
-          scale={3}
-          position={[0, -3.5, 2]}
-          target={[0, 0, 0]}
-        />
-        <Lightformer
-          form="rect"
-          intensity={1.2}
-          color="#1D556A"
-          scale={[8, 4, 1]}
-          position={[0, 4, -5]}
-          target={[0, 0, 0]}
-        />
+        <Lightformer form="rect" intensity={3.2} color="#FFF4D6" scale={[6, 2.5, 1]} position={[4, 3, 4]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={2.2} color="#F4EFE3" scale={[4, 3, 1]} position={[-4, 1.5, 3]} target={[0, 0, 0]} />
+        <Lightformer form="ring" intensity={2.6} color="#8BD3E6" scale={5.5} position={[-4, 2.5, -3]} target={[0, 0, 0]} />
+        <Lightformer form="circle" intensity={1.8} color="#E6D29F" scale={3.2} position={[0, -3.5, 2]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={1.6} color="#2B728A" scale={[8, 4, 1]} position={[0, 4.5, -5]} target={[0, 0, 0]} />
       </Environment>
 
       <RelicAssembly tier={tier} mode={mode} paused={paused} />

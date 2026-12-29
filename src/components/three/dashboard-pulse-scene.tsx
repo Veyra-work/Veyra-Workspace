@@ -21,77 +21,72 @@ function PulseAssembly({
   const mats = useMemo(() => createVeyraMaterials(tier), [tier]);
 
   const progressArcGeo = useMemo(() => {
-    const clamped = Math.max(0.04, Math.min(1, completionRatio));
-    return new THREE.TorusGeometry(1.15, 0.042, 16, 80, clamped * Math.PI * 2);
+    const clamped = Math.max(0.05, Math.min(1, completionRatio));
+    return new THREE.TorusGeometry(1.06, 0.048, 16, 80, clamped * Math.PI * 2);
   }, [completionRatio]);
 
-  const baseRingGeo = useMemo(() => new THREE.TorusGeometry(1.15, 0.018, 12, 72), []);
+  const baseRingGeo = useMemo(() => new THREE.TorusGeometry(1.06, 0.02, 12, 72), []);
+  const outerHaloGeo = useMemo(() => new THREE.TorusGeometry(1.38, 0.011, 10, 72), []);
   const waveRibbonGeo = useMemo(() => {
     const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-4.2, -0.45, -0.35),
-      new THREE.Vector3(-2.1, 0.25, 0.2),
-      new THREE.Vector3(0.0, -0.1, 0.4),
-      new THREE.Vector3(2.2, 0.35, -0.1),
-      new THREE.Vector3(4.2, -0.2, -0.45),
+      new THREE.Vector3(-4.0, -0.35, -0.35),
+      new THREE.Vector3(-1.8, 0.25, 0.2),
+      new THREE.Vector3(0.0, -0.08, 0.4),
+      new THREE.Vector3(1.9, 0.28, -0.1),
+      new THREE.Vector3(3.8, -0.18, -0.4),
     ]);
-    return new THREE.TubeGeometry(curve, 64, 0.032, 12, false);
+    return new THREE.TubeGeometry(curve, 64, 0.03, 12, false);
   }, []);
 
   const coreMat = useMemo(
     () =>
-      new THREE.MeshStandardMaterial({
-        color: new THREE.Color('#0D2631'),
-        metalness: 0.38,
-        roughness: 0.35,
-        emissive: new THREE.Color(hasBlocked ? '#FFAC6B' : '#C9A96B'),
-        emissiveIntensity: 0.08 + completionRatio * 0.28,
+      new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color(hasBlocked ? '#C97745' : '#4DA1BC'),
+        metalness: 0.25,
+        roughness: 0.14,
+        clearcoat: 1.0,
+        emissive: new THREE.Color(hasBlocked ? '#D97B3C' : '#C9A96B'),
+        emissiveIntensity: 0.18 + completionRatio * 0.25,
       }),
     [completionRatio, hasBlocked]
   );
 
-  useEffect(() => {
-    return () => {
-      progressArcGeo.dispose();
-    };
-  }, [progressArcGeo]);
-
-  useEffect(() => {
-    return () => {
-      coreMat.dispose();
-    };
-  }, [coreMat]);
-
-  useEffect(() => {
-    return () => {
+  useEffect(() => () => progressArcGeo.dispose(), [progressArcGeo]);
+  useEffect(() => () => coreMat.dispose(), [coreMat]);
+  useEffect(
+    () => () => {
       mats.dispose();
       baseRingGeo.dispose();
+      outerHaloGeo.dispose();
       waveRibbonGeo.dispose();
-    };
-  }, [mats, baseRingGeo, waveRibbonGeo]);
+    },
+    [mats, baseRingGeo, outerHaloGeo, waveRibbonGeo]
+  );
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
     const t = state.clock.getElapsedTime();
     if (groupRef.current) {
       groupRef.current.rotation.y = Math.sin(t * 0.35) * 0.14;
-      groupRef.current.position.y = Math.sin(t * 0.65) * 0.05;
+      groupRef.current.position.y = Math.sin(t * 0.6) * 0.04;
     }
     if (coreRef.current) {
       coreRef.current.rotation.y += dt * 0.22;
-      coreRef.current.rotation.x += dt * 0.09;
+      coreRef.current.rotation.x += dt * 0.08;
     }
   });
 
   return (
-    <group ref={groupRef} position={[1.45, 0, 0]}>
-      <mesh geometry={waveRibbonGeo} material={mats.gold} position={[-1.5, 0, -0.4]} />
+    <group ref={groupRef} position={[0.4, 0, 0]} scale={1.08}>
+      <mesh geometry={waveRibbonGeo} material={mats.gold} position={[-0.9, 0, -0.4]} />
+      <mesh geometry={outerHaloGeo} material={mats.sapphireGlass} rotation={[-0.2, 0.3, 0]} />
       <mesh geometry={baseRingGeo} material={mats.sapphireGlass} rotation={[0.25, -0.15, 0]} />
       <mesh
         geometry={progressArcGeo}
         material={mats.goldRim}
         rotation={[0.25, -0.15, Math.PI / 2]}
       />
-      <mesh ref={coreRef} material={coreMat} scale={0.45}>
+      <mesh ref={coreRef} material={coreMat} scale={0.44}>
         <icosahedronGeometry args={[1, 1]} />
       </mesh>
     </group>
@@ -135,11 +130,12 @@ export default function DashboardPulseScene({
     <div ref={containerRef} className="h-full w-full pointer-events-none">
       <Canvas
         dpr={getDprRange(tier)}
-        camera={{ position: [0, 0.1, 4.4], fov: 36 }}
+        camera={{ position: [0, 0.05, 4.1], fov: 36 }}
         frameloop={visible && tabActive ? 'always' : 'demand'}
         gl={{ antialias: tier === 'high', alpha: true, powerPreference: 'low-power' }}
         onCreated={({ gl }) => {
           gl.toneMapping = THREE.ACESFilmicToneMapping;
+          gl.toneMappingExposure = 1.18;
           gl.domElement.addEventListener(
             'webglcontextlost',
             (e) => {
@@ -151,12 +147,13 @@ export default function DashboardPulseScene({
           onReady?.();
         }}
       >
-        <ambientLight intensity={0.35} color="#9AC5D6" />
-        <directionalLight position={[3, 4, 4]} intensity={1.9} color="#F7E4B6" />
-        <directionalLight position={[-4, 1, -2]} intensity={1.1} color="#6EC0D8" />
+        <ambientLight intensity={0.45} color="#B8DAE8" />
+        <directionalLight position={[3, 4, 4]} intensity={2.3} color="#FFF1CC" />
+        <directionalLight position={[-4, 1, -2]} intensity={1.5} color="#8BD3E6" />
         <Environment resolution={128} frames={1}>
-          <Lightformer form="rect" intensity={2.6} color="#FFF0C8" scale={[5, 2, 1]} position={[3, 3, 4]} target={[0, 0, 0]} />
-          <Lightformer form="ring" intensity={1.8} color="#74CCE6" scale={4} position={[-3, 1, -2]} target={[0, 0, 0]} />
+          <Lightformer form="rect" intensity={3.0} color="#FFF2CE" scale={[5, 2, 1]} position={[3, 3, 4]} target={[0, 0, 0]} />
+          <Lightformer form="ring" intensity={2.4} color="#8BD3E6" scale={4.5} position={[-3, 1, -2]} target={[0, 0, 0]} />
+          <Lightformer form="circle" intensity={1.5} color="#E6D29F" scale={2.5} position={[0, -3, 2]} target={[0, 0, 0]} />
         </Environment>
         <PulseAssembly
           tier={tier}
