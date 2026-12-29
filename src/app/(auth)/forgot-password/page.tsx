@@ -9,7 +9,14 @@ export const metadata = {
   title: 'Access Recovery',
 };
 
-export default function ForgotPasswordPage() {
+export default async function ForgotPasswordPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ mode?: string }>;
+}) {
+  const sp = await searchParams;
+  const resetMode = sp.mode === 'reset';
+
   return (
     <AuthShell mode="login">
       <div className="space-y-5">
@@ -26,13 +33,15 @@ export default function ForgotPasswordPage() {
             className="mt-1.5 text-3xl font-medium text-[#F4EFE3]"
             style={{ fontFamily: 'var(--font-display)' }}
           >
-            Recover access.
+            {resetMode ? 'Set a new password.' : 'Recover access.'}
           </h1>
           <p className="mt-1.5 text-sm text-[#C8C2B4]">
-            Enter your active VEYRA email to receive a one-time access link.
+            {resetMode
+              ? 'Choose a strong password for your VEYRA Workspace account.'
+              : 'Enter your active VEYRA email to request access recovery.'}
           </p>
         </div>
-        <ForgotPasswordForm />
+        <ForgotPasswordForm resetMode={resetMode} />
       </div>
     </AuthShell>
   );

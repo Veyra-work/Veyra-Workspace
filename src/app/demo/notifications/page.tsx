@@ -2,16 +2,16 @@
 
 import React, { useState } from 'react';
 import { AlertTriangle, Bell, CheckCheck } from 'lucide-react';
-import { INITIAL_DEMO_NOTIFICATIONS } from '@/lib/demo/sample-data';
+import { useDemoWorkspace } from '@/components/features/demo/demo-context';
 import { formatNotificationType } from '@/lib/format/labels';
 import { Badge, Button, PageHeader } from '@/components/ui/primitives';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { cn } from '@/lib/utils';
 
 export default function DemoNotificationsPage() {
-  const [items, setItems] = useState(INITIAL_DEMO_NOTIFICATIONS);
+  const { notifications: items, unreadCount: unread, markNotificationRead, markAllNotificationsRead } =
+    useDemoWorkspace();
   const [filter, setFilter] = useState<'all' | 'unread' | 'blocked'>('all');
-  const unread = items.filter((n) => !n.read).length;
 
   const visible = items.filter((n) => {
     if (filter === 'unread') return !n.read;
@@ -41,7 +41,7 @@ export default function DemoNotificationsPage() {
               <Button
                 size="sm"
                 variant="secondary"
-                onClick={() => setItems((p) => p.map((n) => ({ ...n, read: true })))}
+                onClick={markAllNotificationsRead}
               >
                 <CheckCheck className="h-3.5 w-3.5" /> Mark all read
               </Button>
@@ -60,9 +60,7 @@ export default function DemoNotificationsPage() {
             <button
               key={n.id}
               type="button"
-              onClick={() =>
-                setItems((p) => p.map((x) => (x.id === n.id ? { ...x, read: true } : x)))
-              }
+              onClick={() => markNotificationRead(n.id)}
               className={cn(
                 'flex w-full items-start gap-3.5 px-5 py-4 text-left transition-colors hover:bg-[#EAE3D3]/45 cursor-pointer',
                 !n.read && 'bg-[#DCEBE7]/30'

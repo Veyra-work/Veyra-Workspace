@@ -10,12 +10,13 @@ export const metadata = {
 export default async function MeetingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ new?: string }>;
+  searchParams: Promise<{ new?: string; archived?: string }>;
 }) {
   const ctx = await requireActiveMember();
   const sp = await searchParams;
+  const showArchived = sp.archived === '1';
   const [meetings, teams, members] = await Promise.all([
-    fetchMeetings(),
+    fetchMeetings({ includeArchived: showArchived }),
     fetchAuthorizedTeams(),
     fetchMemberDirectory(),
   ]);
@@ -31,6 +32,7 @@ export default async function MeetingsPage({
       canCreate={ctx.role === 'owner' || ctx.headTeamIds.length > 0}
       isOwner={ctx.role === 'owner'}
       timezone={ctx.timezone}
+      showArchived={showArchived}
       openNewOnLoad={sp.new === '1'}
     />
   );

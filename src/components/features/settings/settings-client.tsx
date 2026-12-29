@@ -2,8 +2,9 @@
 
 import React, { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Award, ExternalLink, Loader2, Shield, UserPlus } from 'lucide-react';
+import { Award, Check, Copy, ExternalLink, Info, KeyRound, Loader2, Shield, UserPlus } from 'lucide-react';
 import {
+  generatePasswordResetLinkAction,
   inviteMemberAction,
   revokeInvitationAction,
   setMemberTeamAssignmentAction,
@@ -43,6 +44,7 @@ export function SettingsClient({
   teamAssignments,
   invitations,
   auditLogs,
+  emailDeliveryConfigured = false,
 }: {
   ctx: AuthenticatedMemberContext;
   settings: WorkspaceSettingsRow | null;
@@ -51,12 +53,25 @@ export function SettingsClient({
   teamAssignments: { team_id: string; member_id: string; is_head: boolean }[];
   invitations: InvitationRow[];
   auditLogs: AuditLogRow[];
+  emailDeliveryConfigured?: boolean;
 }) {
   const router = useRouter();
   const isOwner = ctx.role === 'owner';
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; msg: string } | null>(null);
   const [inviteUrlPreview, setInviteUrlPreview] = useState<string | null>(null);
+  const [recoveryUrlPreview, setRecoveryUrlPreview] = useState<{ name: string; url: string } | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  const copyText = async (key: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey(null), 2000);
+    } catch {
+      setFeedback({ kind: 'err', msg: 'Could not copy automatically. Select and copy the link manually.' });
+    }
+  };
 
   // Profile prefs
   const [fullName, setFullName] = useState(ctx.profile.full_name);
@@ -222,6 +237,15 @@ export function SettingsClient({
               <UserPlus className="h-4 w-4 text-[#7A5C27]" />
               <h2 className="text-lg font-semibold text-[#0B1D27]">Invite Team Member</h2>
             </div>
+            {!emailDeliveryConfigured ? (
+              <div className="flex items-start gap-2.5 rounded-xl border border-[#C9A96B]/40 bg-[#FAF0D7] p-3 text-xs text-[#7A520B]">
+                <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                <p>
+                  <strong>Manual invitation mode active:</strong> Outbound email delivery is disabled.
+                  Creating an invitation generates a short-lived, single-use link shown once below so you can share it directly via a trusted channel.
+                </p>
+              </div>
+            ) : null}
             <form onSubmit={handleInvite} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Input type="email" required placeholder="member@domain.com" value={invEmail} onChange={(e) => setInvEmail(e.target.value)} />
               <Select value={invRole} onChange={(e) => setInvRole(e.target.value as WorkspaceRole)}>
@@ -248,8 +272,20 @@ export function SettingsClient({
             </form>
 
             {inviteUrlPreview ? (
-              <div className="rounded-xl border border-[#F2C97D]/40 bg-[#BA862A]/15 p-3 text-xs text-[#7A520B] break-all">
-                <strong>One-time link (dev filter suppressed email):</strong> {inviteUrlPreview}
+              <div className="space-y-2 rounded-xl border border-[#C9A96B]/45 bg-[#FAF0D7] p-3.5 text-xs text-[#7A520B]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong>Private one-time invitation link (shown once — share securely):</strong>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void copyText('invite', inviteUrlPreview)}
+                  >
+                    {copiedKey === 'invite' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                    {copiedKey === 'invite' ? 'Copied' : 'Copy link'}
+                  </Button>
+                </div>
+                <p className="break-all font-mono text-[11px] text-[#0B1D27]">{inviteUrlPreview}</p>
               </div>
             ) : null}
 
@@ -272,12 +308,13 @@ export function SettingsClient({
                           <Button
                             size="sm"
                             variant="ghost"
-                            onClick={() =>
+                            onClick={() => {
+                              if (!window.confirm(`Revoke the invitation for ${inv.email}?`)) return;
                               startTransition(async () => {
                                 await revokeInvitationAction(inv.id);
                                 router.refresh();
-                              })
-                            }
+                              });
+                            }}
                           >
                             Revoke
                           </Button>
@@ -296,6 +333,32 @@ export function SettingsClient({
               <Shield className="h-4 w-4 text-[#7A5C27]" />
               <h2 className="text-lg font-semibold text-[#0B1D27]">Members & Team Assignments</h2>
             </div>
+            {recoveryUrlPreview ? (
+              <div className="space-y-2 rounded-xl border border-[#143542]/25 bg-[#DCEBE7] p-3.5 text-xs text-[#143542]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong>One-time password recovery link for {recoveryUrlPreview.name}:</strong>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => void copyText('recovery', recoveryUrlPreview.url)}
+                    >
+                      {copiedKey === 'recovery' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                      {copiedKey === 'recovery' ? 'Copied' : 'Copy link'}
+                    </Button>
+                    <button
+                      type="button"
+                      onClick={() => setRecoveryUrlPreview(null)}
+                      className="text-[#475A63] hover:text-[#0B1D27] cursor-pointer"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                </div>
+                <p className="break-all font-mono text-[11px] text-[#0B1D27]">{recoveryUrlPreview.url}</p>
+              </div>
+            ) : null}
             <div className="space-y-3">
               {members.map((m) => (
                 <div key={m.memberId} className="rounded-xl border border-[#0B1D27]/8 bg-[#EAE3D3]/45 p-4 space-y-3">
@@ -328,23 +391,51 @@ export function SettingsClient({
                       <Select
                         aria-label={`Status for ${m.fullName}`}
                         value={m.status}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          const nextStatus = e.target.value as MemberStatus;
+                          if (
+                            nextStatus !== 'active' &&
+                            !window.confirm(`Change ${m.fullName}'s access to "${nextStatus}"? They will immediately lose workspace access.`)
+                          ) {
+                            return;
+                          }
                           startTransition(async () => {
                             const r = await updateMemberRoleStatusAction({
                               memberId: m.memberId,
                               role: m.role,
-                              status: e.target.value as MemberStatus,
+                              status: nextStatus,
                             });
                             if (!r.ok) setFeedback({ kind: 'err', msg: r.error ?? 'Update failed.' });
                             router.refresh();
-                          })
-                        }
+                          });
+                        }}
                         className="min-h-[36px] w-[125px] text-xs"
                       >
                         <option value="active">Active</option>
                         <option value="suspended">Suspended</option>
                         <option value="removed">Removed</option>
                       </Select>
+                      {m.status === 'active' ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          title={`Generate one-time recovery link for ${m.fullName}`}
+                          onClick={() =>
+                            startTransition(async () => {
+                              const r = await generatePasswordResetLinkAction(m.memberId);
+                              if (!r.ok || !r.data) {
+                                setFeedback({ kind: 'err', msg: r.error ?? 'Could not generate recovery link.' });
+                                return;
+                              }
+                              setRecoveryUrlPreview({ name: m.fullName, url: r.data.resetUrl });
+                            })
+                          }
+                        >
+                          <KeyRound className="h-3.5 w-3.5" />
+                          Reset link
+                        </Button>
+                      ) : null}
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -355,7 +446,7 @@ export function SettingsClient({
                       const assigned = Boolean(row);
                       const isHead = Boolean(row?.is_head);
                       return (
-                        <div key={t.id} className="inline-flex items-center gap-1 rounded-full border border-[#0B1D27]/12 bg-[#133443]/60 px-2.5 py-1 text-[11px]">
+                        <div key={t.id} className="inline-flex items-center gap-1 rounded-full border border-[#0B1D27]/12 bg-[#FCF9F2] px-2.5 py-1 text-[11px]">
                           <button
                             type="button"
                             onClick={() =>
@@ -369,7 +460,7 @@ export function SettingsClient({
                                 router.refresh();
                               })
                             }
-                            className={`cursor-pointer ${assigned ? 'text-[#7A5C27] font-medium' : 'text-[#54666E]'}`}
+                            className={`cursor-pointer ${assigned ? 'text-[#143542] font-semibold' : 'text-[#54666E]'}`}
                           >
                             {assigned ? '✓ ' : '+ '}
                             {t.name}
@@ -388,8 +479,8 @@ export function SettingsClient({
                                   router.refresh();
                                 })
                               }
-                              className={`ml-1 rounded px-1.5 py-0.5 text-[10px] cursor-pointer ${
-                                isHead ? 'bg-[#143542] text-[#F4EFE3] font-semibold' : 'bg-white/10 text-[#475A63]'
+                              className={`ml-1 rounded-full px-2 py-0.5 text-[10px] font-medium cursor-pointer ${
+                                isHead ? 'bg-[#143542] text-[#F4EFE3] font-semibold' : 'bg-[#EAE3D3] text-[#475A63] hover:bg-[#DCEBE7]'
                               }`}
                             >
                               {isHead ? 'Head' : 'Set Head'}

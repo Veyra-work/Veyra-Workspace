@@ -11,6 +11,7 @@ import {
 } from '@/lib/auth/session';
 import {
   announcementSchema,
+  archiveEntitySchema,
   contentAccountSchema,
   contentItemSchema,
   convertActionItemSchema,
@@ -193,6 +194,29 @@ export async function toggleAnnouncementPinAction(id: string, isPinned: boolean)
   return { ok: true };
 }
 
+export async function deleteAnnouncementAction(id: string): Promise<ActionResult> {
+  const auth = await requireActionMember();
+  if (!auth.ok) return { ok: false, error: auth.error };
+
+  const parsedId = uuidSchema.safeParse(id);
+  if (!parsedId.success) return { ok: false, error: 'Invalid announcement identifier.' };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('announcements')
+    .delete()
+    .eq('id', parsedId.data)
+    .select('id')
+    .maybeSingle();
+
+  if (error || !data) {
+    return { ok: false, error: safeErrorMessage(error, 'Announcement not found or not authorised.') };
+  }
+  revalidatePath('/');
+  revalidatePath('/teams');
+  return { ok: true };
+}
+
 // ------------------------------------------------------------------------------
 // Content Accounts & Items (manual posting only)
 // ------------------------------------------------------------------------------
@@ -304,6 +328,38 @@ export async function upsertContentItemAction(input: unknown): Promise<ActionRes
       .maybeSingle();
 
     if (error || !created) return { ok: false, error: safeErrorMessage(error) };
+  }
+
+  revalidatePath('/content');
+  return { ok: true };
+}
+
+export async function setContentItemArchivedAction(input: unknown): Promise<ActionResult> {
+  const auth = await requireActionMember();
+  if (!auth.ok) return { ok: false, error: auth.error };
+
+  if (!(auth.ctx.role === 'owner' || auth.ctx.isMarketingHead)) {
+    return { ok: false, error: 'Only the Workspace Owner or Marketing Head may archive or restore content.' };
+  }
+
+  const parsed = archiveEntitySchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid archive request.' };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('content_items')
+    .update({
+      archived_at: parsed.data.archived ? new Date().toISOString() : null,
+      archived_by: parsed.data.archived ? auth.ctx.memberId : null,
+    })
+    .eq('id', parsed.data.id)
+    .select('id')
+    .maybeSingle();
+
+  if (error || !data) {
+    return { ok: false, error: safeErrorMessage(error, 'Content item not found or not authorised.') };
   }
 
   revalidatePath('/content');
@@ -508,6 +564,51 @@ export async function upsertMeetingAction(input: unknown): Promise<ActionResult<
   revalidatePath(`/meetings/${resolvedMeetingId}`);
   revalidatePath('/');
   return { ok: true, data: { id: resolvedMeetingId } };
+}
+
+export async function setMeetingArchivedAction(input: unknown): Promise<ActionResult> {
+  const auth = await requireActionMember();
+  if (!auth.ok) return { ok: false, error: auth.error };
+
+  const parsed = archiveEntitySchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid archive request.' };
+  }
+
+  const supabase = await createClient();
+  const { data: existing } = await supabase
+    .from('meetings')
+    .select('id, team_id')
+    .eq('id', parsed.data.id)
+    .maybeSingle();
+
+  if (!existing) return { ok: false, error: 'Meeting not found or access denied.' };
+
+  const canArchive = existing.team_id
+    ? canManageTeam(auth.ctx, existing.team_id)
+    : auth.ctx.role === 'owner';
+  if (!canArchive) {
+    return { ok: false, error: 'Only the Workspace Owner or Team Head may archive or restore meetings.' };
+  }
+
+  const { data, error } = await supabase
+    .from('meetings')
+    .update({
+      archived_at: parsed.data.archived ? new Date().toISOString() : null,
+      archived_by: parsed.data.archived ? auth.ctx.memberId : null,
+    })
+    .eq('id', parsed.data.id)
+    .select('id')
+    .maybeSingle();
+
+  if (error || !data) {
+    return { ok: false, error: safeErrorMessage(error, 'Meeting update was not authorised.') };
+  }
+
+  revalidatePath('/meetings');
+  revalidatePath(`/meetings/${parsed.data.id}`);
+  revalidatePath('/');
+  return { ok: true };
 }
 
 export async function addMeetingActionItemAction(input: unknown): Promise<ActionResult> {

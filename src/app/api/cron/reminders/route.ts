@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getServerEnv, isSupabaseConfigured } from '@/lib/env';
 import { dispatchNotification } from '@/lib/notifications/service';
+import { cleanupExpiredUploadIntents } from '@/lib/storage/reconcile';
 import {
   addDaysToDateString,
   getTodayDateString,
@@ -63,14 +64,17 @@ export async function GET(request: Request) {
     dueTomorrowCreated: 0,
     overdueCreated: 0,
     missingUpdatesCreated: 0,
+    orphanedUploadsCleaned: 0,
+    orphanedUploadsSkipped: 0,
   };
 
-  // 1. Tasks due tomorrow (active owners only — TD-07)
+  // 1. Tasks due tomorrow (active owners & non-archived tasks only — TD-07)
   const { data: dueTomorrowTasks } = await admin
     .from('tasks')
     .select('id, task_code, title, owner_id, workspace_members!tasks_owner_id_fkey!inner(status)')
     .eq('due_date', tomorrow)
     .neq('status', 'done')
+    .is('archived_at', null)
     .not('owner_id', 'is', null)
     .eq('workspace_members.status', 'active');
 
@@ -89,7 +93,7 @@ export async function GET(request: Request) {
     if (created) summary.dueTomorrowCreated += 1;
   }
 
-  // 2. Overdue incomplete tasks (deduped once per calendar day; active owners only — TD-07)
+  // 2. Overdue incomplete tasks (deduped once per calendar day; active owners & non-archived only — TD-07)
   const { data: overdueTasks } = await admin
     .from('tasks')
     .select(
@@ -97,6 +101,7 @@ export async function GET(request: Request) {
     )
     .lt('due_date', today)
     .neq('status', 'done')
+    .is('archived_at', null)
     .not('owner_id', 'is', null)
     .eq('workspace_members.status', 'active');
 
@@ -141,6 +146,15 @@ export async function GET(request: Request) {
       });
       if (created) summary.missingUpdatesCreated += 1;
     }
+  }
+
+  // 4. Reconcile expired/failed unreferenced Storage upload intents safely (TD-01)
+  try {
+    const reconcile = await cleanupExpiredUploadIntents(50);
+    summary.orphanedUploadsCleaned = reconcile.cleaned;
+    summary.orphanedUploadsSkipped = reconcile.skippedReferenced;
+  } catch (err) {
+    console.error('[cron] Orphaned upload cleanup failed:', err instanceof Error ? err.message : err);
   }
 
   return NextResponse.json({ ok: true, ...summary });

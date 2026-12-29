@@ -15,14 +15,14 @@ import {
 } from '@dnd-kit/core';
 import {
   SortableContext,
-  arrayMove,
   sortableKeyboardCoordinates,
   useSortable,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { AlertTriangle, Calendar, Kanban, List, MessageSquare, Paperclip, Search, X } from 'lucide-react';
-import { INITIAL_DEMO_TASKS, type DemoTask } from '@/lib/demo/sample-data';
+import { type DemoTask } from '@/lib/demo/sample-data';
+import { useDemoWorkspace } from '@/components/features/demo/demo-context';
 import { TASK_STATUSES } from '@/lib/constants';
 import { formatPriority, formatShortDate } from '@/lib/format/labels';
 import { cn, getInitials } from '@/lib/utils';
@@ -141,7 +141,7 @@ function DemoColumn({ id, label, items }: { id: TaskStatus; label: string; items
 }
 
 export default function DemoTasksPage() {
-  const [tasks, setTasks] = useState<DemoTask[]>(INITIAL_DEMO_TASKS);
+  const { tasks, moveTask } = useDemoWorkspace();
   const [view, setView] = useState<'board' | 'list'>('board');
   const [search, setSearch] = useState('');
   const [team, setTeam] = useState('all');
@@ -173,23 +173,17 @@ export default function DemoTasksPage() {
     const overId = String(e.over.id);
     if (draggedId === overId) return;
 
-    setTasks((prev) => {
-      const draggedIdx = prev.findIndex((t) => t.id === draggedId);
-      if (draggedIdx === -1) return prev;
-      const dragged = prev[draggedIdx]!;
-      const col = TASK_STATUSES.find((s) => s.id === overId);
-      if (col) {
-        if (dragged.status === col.id) return prev;
-        const next = [...prev];
-        next[draggedIdx] = { ...dragged, status: col.id };
-        return next;
-      }
-      const targetIdx = prev.findIndex((t) => t.id === overId);
-      if (targetIdx === -1) return prev;
-      const target = prev[targetIdx]!;
-      const updated = prev.map((t) => (t.id === draggedId ? { ...t, status: target.status } : t));
-      return arrayMove(updated, draggedIdx, targetIdx);
-    });
+    const dragged = tasks.find((t) => t.id === draggedId);
+    if (!dragged) return;
+    const col = TASK_STATUSES.find((s) => s.id === overId);
+    if (col) {
+      if (dragged.status !== col.id) moveTask(draggedId, col.id);
+      return;
+    }
+    const target = tasks.find((t) => t.id === overId);
+    if (target && dragged.status !== target.status) {
+      moveTask(draggedId, target.status);
+    }
   };
 
   return (
@@ -284,11 +278,7 @@ export default function DemoTasksPage() {
               <Select
                 aria-label={`Status for ${t.code}`}
                 value={t.status}
-                onChange={(e) =>
-                  setTasks((prev) =>
-                    prev.map((x) => (x.id === t.id ? { ...x, status: e.target.value as TaskStatus } : x))
-                  )
-                }
+                onChange={(e) => moveTask(t.id, e.target.value as TaskStatus)}
                 className="min-h-[36px] w-full sm:w-[150px] py-1 text-xs"
               >
                 {TASK_STATUSES.map((s) => (

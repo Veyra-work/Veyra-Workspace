@@ -3,10 +3,14 @@
 import React, { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Plus, Target, Users } from 'lucide-react';
-import { upsertTeamGoalAction } from '@/app/actions/workspace';
+import { ArrowLeft, Megaphone, Pencil, Plus, Target, Trash2, Users } from 'lucide-react';
+import {
+  createAnnouncementAction,
+  deleteAnnouncementAction,
+  upsertTeamGoalAction,
+} from '@/app/actions/workspace';
 import { GOAL_STATUSES } from '@/lib/constants';
-import { formatReadableDate } from '@/lib/timezone';
+import { formatReadableDate, formatZonedDateTime } from '@/lib/timezone';
 import { LiquidGlass } from '@/components/ui/liquid-glass';
 import {
   Badge,
@@ -19,6 +23,7 @@ import {
   Textarea,
 } from '@/components/ui/primitives';
 import type {
+  AnnouncementRow,
   GoalStatus,
   MemberSummary,
   TaskWithRelations,
@@ -33,22 +38,31 @@ export function TeamDetailClient({
   goals,
   tasks,
   updates,
+  announcements = [],
   canManage,
+  timezone = 'Asia/Kolkata',
 }: {
   team: TeamRow;
   members: MemberSummary[];
   goals: TeamGoalRow[];
   tasks: TaskWithRelations[];
   updates: WeeklyUpdateRow[];
+  announcements?: AnnouncementRow[];
   canManage: boolean;
+  timezone?: string;
 }) {
   const router = useRouter();
   const [showGoalForm, setShowGoalForm] = useState(false);
+  const [editingGoalId, setEditingGoalId] = useState<string | undefined>(undefined);
   const [title, setTitle] = useState('');
   const [desc, setDesc] = useState('');
   const [targetDate, setTargetDate] = useState('');
   const [progressPct, setProgressPct] = useState(0);
   const [status, setStatus] = useState<GoalStatus>('on_track');
+  const [showAnnForm, setShowAnnForm] = useState(false);
+  const [annTitle, setAnnTitle] = useState('');
+  const [annBody, setAnnBody] = useState('');
+  const [annPinned, setAnnPinned] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -63,6 +77,7 @@ export function TeamDetailClient({
     setErr(null);
     startTransition(async () => {
       const res = await upsertTeamGoalAction({
+        id: editingGoalId,
         teamId: team.id,
         title,
         description: desc || null,
@@ -74,11 +89,45 @@ export function TeamDetailClient({
         setErr(res.error ?? 'Could not save goal.');
         return;
       }
+      setEditingGoalId(undefined);
       setTitle('');
       setDesc('');
       setTargetDate('');
       setProgressPct(0);
       setShowGoalForm(false);
+      router.refresh();
+    });
+  };
+
+  const handleEditGoal = (g: TeamGoalRow) => {
+    setEditingGoalId(g.id);
+    setTitle(g.title);
+    setDesc(g.description ?? '');
+    setTargetDate(g.target_date ?? '');
+    setProgressPct(g.progress_pct);
+    setStatus(g.status);
+    setShowGoalForm(true);
+  };
+
+  const handleCreateAnnouncement = (e: React.FormEvent) => {
+    e.preventDefault();
+    setErr(null);
+    startTransition(async () => {
+      const res = await createAnnouncementAction({
+        title: annTitle,
+        body: annBody,
+        scope: 'team',
+        teamId: team.id,
+        isPinned: annPinned,
+      });
+      if (!res.ok) {
+        setErr(res.error ?? 'Could not publish announcement.');
+        return;
+      }
+      setAnnTitle('');
+      setAnnBody('');
+      setAnnPinned(false);
+      setShowAnnForm(false);
       router.refresh();
     });
   };
@@ -194,19 +243,31 @@ export function TeamDetailClient({
                   <div key={g.id} className="rounded-xl border border-[#0B1D27]/8 bg-[#EAE3D3]/40 p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="text-sm font-semibold text-[#0B1D27]">{g.title}</h3>
-                      <Badge
-                        tone={
-                          g.status === 'completed'
-                            ? 'success'
-                            : g.status === 'at_risk'
-                            ? 'overdue'
-                            : g.status === 'on_track'
-                            ? 'info'
-                            : 'neutral'
-                        }
-                      >
-                        {g.status.replace('_', ' ')}
-                      </Badge>
+                      <div className="flex items-center gap-2">
+                        <Badge
+                          tone={
+                            g.status === 'completed'
+                              ? 'success'
+                              : g.status === 'at_risk'
+                              ? 'overdue'
+                              : g.status === 'on_track'
+                              ? 'info'
+                              : 'neutral'
+                          }
+                        >
+                          {g.status.replace('_', ' ')}
+                        </Badge>
+                        {canManage ? (
+                          <button
+                            type="button"
+                            aria-label={`Edit ${g.title}`}
+                            onClick={() => handleEditGoal(g)}
+                            className="text-[#475A63] hover:text-[#143542] cursor-pointer"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                        ) : null}
+                      </div>
                     </div>
                     {g.description ? <p className="mt-1 text-xs text-[#475A63]">{g.description}</p> : null}
                     <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[#0B1D27]/8">
@@ -277,6 +338,70 @@ export function TeamDetailClient({
                       <p className="truncate text-xs text-[#54666E]">{m.title || m.email}</p>
                     </div>
                     {m.isHead ? <Badge tone="gold">Team Head</Badge> : null}
+                  </div>
+                ))}
+              </div>
+            )}
+          </LiquidGlass>
+
+          <LiquidGlass preset="vessel" className="rounded-[20px] border border-[#0B1D27]/8 p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Megaphone className="h-4 w-4 text-[#7A5C27]" />
+                <h2 className="text-base font-semibold text-[#0B1D27]">Announcements</h2>
+              </div>
+              {canManage ? (
+                <Button size="sm" variant="secondary" onClick={() => setShowAnnForm((v) => !v)}>
+                  <Plus className="h-3.5 w-3.5" /> Post
+                </Button>
+              ) : null}
+            </div>
+            {showAnnForm ? (
+              <form onSubmit={handleCreateAnnouncement} className="space-y-2.5 rounded-xl bg-[#EAE3D3]/55 p-3.5">
+                <Input required placeholder="Announcement title" value={annTitle} onChange={(e) => setAnnTitle(e.target.value)} />
+                <Textarea required rows={2} placeholder="Message for this department…" value={annBody} onChange={(e) => setAnnBody(e.target.value)} />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="inline-flex items-center gap-2 text-xs text-[#475A63] cursor-pointer">
+                    <input type="checkbox" checked={annPinned} onChange={(e) => setAnnPinned(e.target.checked)} className="accent-[#143542]" />
+                    Pin to top
+                  </label>
+                  <Button type="submit" size="sm" disabled={isPending}>Publish</Button>
+                </div>
+              </form>
+            ) : null}
+            {announcements.length === 0 ? (
+              <p className="text-xs text-[#54666E]">No announcements visible for this department.</p>
+            ) : (
+              <div className="space-y-2.5">
+                {announcements.slice(0, 6).map((a) => (
+                  <div key={a.id} className="rounded-xl bg-[#EAE3D3]/45 p-3 text-xs space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {a.is_pinned ? <Badge tone="gold">Pinned</Badge> : null}
+                        <Badge tone="neutral">{a.scope === 'workspace' ? 'All teams' : 'Team'}</Badge>
+                      </div>
+                      {canManage && a.scope === 'team' ? (
+                        <button
+                          type="button"
+                          aria-label={`Delete ${a.title}`}
+                          onClick={() => {
+                            if (!window.confirm('Delete this announcement?')) return;
+                            startTransition(async () => {
+                              await deleteAnnouncementAction(a.id);
+                              router.refresh();
+                            });
+                          }}
+                          className="text-[#8E2723] hover:opacity-75 cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      ) : null}
+                    </div>
+                    <p className="font-semibold text-[#0B1D27]">{a.title}</p>
+                    <p className="text-[#475A63]">{a.body}</p>
+                    <p className="text-[10px] text-[#54666E] tabular-nums">
+                      {a.author_name} · {formatZonedDateTime(a.published_at, timezone)}
+                    </p>
                   </div>
                 ))}
               </div>

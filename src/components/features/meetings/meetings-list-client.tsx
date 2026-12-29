@@ -27,6 +27,7 @@ export function MeetingsListClient({
   canCreate,
   isOwner,
   timezone,
+  showArchived = false,
   openNewOnLoad = false,
 }: {
   meetings: MeetingRow[];
@@ -35,6 +36,7 @@ export function MeetingsListClient({
   canCreate: boolean;
   isOwner: boolean;
   timezone: string;
+  showArchived?: boolean;
   openNewOnLoad?: boolean;
 }) {
   const router = useRouter();
@@ -82,11 +84,19 @@ export function MeetingsListClient({
         title="Meetings"
         description="Track agendas, decisions, notes, and convert action items into tracked tasks without duplicates."
         actions={
-          canCreate ? (
-            <Button size="md" onClick={() => setOpen(true)}>
-              <Plus className="h-4 w-4" /> New Meeting
-            </Button>
-          ) : null
+          <>
+            <Link
+              href={showArchived ? '/meetings' : '/meetings?archived=1'}
+              className="veyra-lg-control inline-flex min-h-[38px] items-center rounded-full px-3 text-xs font-medium text-[#143542] hover:bg-[#DCEBE7]"
+            >
+              {showArchived ? 'Hide archived' : 'Archived'}
+            </Link>
+            {canCreate ? (
+              <Button size="md" onClick={() => setOpen(true)}>
+                <Plus className="h-4 w-4" /> New Meeting
+              </Button>
+            ) : null}
+          </>
         }
       />
 
@@ -109,7 +119,10 @@ export function MeetingsListClient({
             <Link key={m.id} href={`/meetings/${m.id}`} className="group block">
               <LiquidGlass preset="vessel" specular className="h-full rounded-[20px] border border-[#0B1D27]/8 p-5 transition-transform group-hover:-translate-y-0.5">
                 <div className="flex items-center justify-between gap-2">
-                  <Badge tone="info">{m.team_name ?? 'Cross-team'}</Badge>
+                  <div className="flex items-center gap-1.5">
+                    <Badge tone="info">{m.team_name ?? 'Cross-team'}</Badge>
+                    {m.archived_at ? <Badge tone="neutral">Archived</Badge> : null}
+                  </div>
                   <span className="text-xs text-[#475A63] tabular-nums">
                     {formatZonedDateTime(m.starts_at, timezone)}
                   </span>

@@ -1,7 +1,12 @@
 import React from 'react';
 import { requireActiveMember } from '@/lib/auth/session';
 import { createClient } from '@/lib/supabase/server';
-import { fetchAuthorizedTeams, fetchMemberDirectory } from '@/lib/data/workspace-queries';
+import {
+  fetchAllMembersForOwner,
+  fetchAuthorizedTeams,
+  fetchMemberDirectory,
+} from '@/lib/data/workspace-queries';
+import { getServerEnv } from '@/lib/env';
 import { SettingsClient } from '@/components/features/settings/settings-client';
 import type { AuditLogRow, InvitationRow, WorkspaceSettingsRow } from '@/types/database';
 
@@ -12,11 +17,14 @@ export const metadata = {
 export default async function SettingsPage() {
   const ctx = await requireActiveMember();
   const supabase = await createClient();
+  const env = getServerEnv();
+  const emailDeliveryConfigured =
+    env.APP_EMAIL_MODE === 'production' && Boolean(env.RESEND_API_KEY && env.RESEND_FROM_EMAIL);
 
   const [{ data: settings }, teams, members] = await Promise.all([
     supabase.from('workspace_settings').select('*').eq('id', 1).maybeSingle(),
     fetchAuthorizedTeams(),
-    fetchMemberDirectory(),
+    ctx.role === 'owner' ? fetchAllMembersForOwner() : fetchMemberDirectory(),
   ]);
 
   let invitations: InvitationRow[] = [];
@@ -43,6 +51,7 @@ export default async function SettingsPage() {
       teamAssignments={teamAssignments}
       invitations={invitations}
       auditLogs={auditLogs}
+      emailDeliveryConfigured={emailDeliveryConfigured}
     />
   );
 }

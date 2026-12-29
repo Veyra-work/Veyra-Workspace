@@ -14,12 +14,13 @@ export const metadata = {
 export default async function TasksPage({
   searchParams,
 }: {
-  searchParams: Promise<{ new?: string; filter?: string }>;
+  searchParams: Promise<{ new?: string; filter?: string; archived?: string }>;
 }) {
   const ctx = await requireActiveMember();
   const sp = await searchParams;
+  const showArchived = sp.archived === '1';
   const [tasks, teams, members] = await Promise.all([
-    fetchTasksWithRelations(),
+    fetchTasksWithRelations({ includeArchived: showArchived }),
     fetchAuthorizedTeams(),
     fetchMemberDirectory(),
   ]);
@@ -34,6 +35,7 @@ export default async function TasksPage({
       headTeamIds={ctx.headTeamIds}
       timezone={ctx.timezone}
       defaultFilter={sp.filter}
+      showArchived={showArchived}
       openNewOnLoad={sp.new === '1'}
     />
   );

@@ -2,11 +2,13 @@
 
 import React, { useMemo, useState } from 'react';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, List } from 'lucide-react';
-import { DEMO_CONTENT_ITEMS, type DemoContentItem } from '@/lib/demo/sample-data';
+import { type DemoContentItem } from '@/lib/demo/sample-data';
+import { useDemoWorkspace } from '@/components/features/demo/demo-context';
 import { formatAccountKind, formatContentStage, formatPlatform, formatShortDate } from '@/lib/format/labels';
 import { Badge, PageHeader } from '@/components/ui/primitives';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { cn } from '@/lib/utils';
+import type { ContentStage } from '@/types/database';
 
 const WEEKDAYS_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -18,10 +20,12 @@ function stageTone(stage: DemoContentItem['stage']) {
 }
 
 export default function DemoContentPage() {
+  const { contentItems, updateContentStage } = useDemoWorkspace();
   const [stage, setStage] = useState('all');
   const [view, setView] = useState<'month' | 'list'>('month');
   const [monthOffset, setMonthOffset] = useState(0); // Centered on Dec 2026 sample data
-  const [selectedItem, setSelectedItem] = useState<DemoContentItem | null>(DEMO_CONTENT_ITEMS[0] ?? null);
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(contentItems[0]?.id ?? null);
+  const selectedItem = contentItems.find((c) => c.id === selectedItemId) ?? contentItems[0] ?? null;
 
   const baseYear = 2026;
   const baseMonth = 11 + monthOffset; // 0-indexed: 11 = December
@@ -34,10 +38,10 @@ export default function DemoContentPage() {
 
   const filtered = useMemo(
     () =>
-      [...DEMO_CONTENT_ITEMS]
+      [...contentItems]
         .filter((c) => stage === 'all' || c.stage === stage)
         .sort((a, b) => a.scheduledDate.localeCompare(b.scheduledDate)),
-    [stage]
+    [contentItems, stage]
   );
 
   // Build 35/42 Mon-Sun month cells
@@ -167,7 +171,7 @@ export default function DemoContentPage() {
                         <button
                           key={item.id}
                           type="button"
-                          onClick={() => setSelectedItem(item)}
+                          onClick={() => setSelectedItemId(item.id)}
                           className={cn(
                             'w-full rounded-lg px-1.5 py-1 text-left text-[11px] font-medium leading-tight transition-colors cursor-pointer truncate',
                             selectedItem?.id === item.id
@@ -228,6 +232,21 @@ export default function DemoContentPage() {
                     <dd className="mt-0.5 font-semibold text-[#0B1D27]">{selectedItem.assigneeLabel}</dd>
                   </div>
                 </dl>
+                <div className="border-t border-[#0B1D27]/8 pt-3">
+                  <label htmlFor="demo-stage-sel" className="text-[11px] font-semibold text-[#54666E]">
+                    Move editorial stage (syncs Month &amp; Pipeline)
+                  </label>
+                  <select
+                    id="demo-stage-sel"
+                    value={selectedItem.stage}
+                    onChange={(e) => updateContentStage(selectedItem.id, e.target.value as ContentStage)}
+                    className="mt-1.5 w-full rounded-xl border border-[#0B1D27]/12 bg-[#EAE3D3]/60 px-3 py-2 text-xs font-medium text-[#0B1D27]"
+                  >
+                    {(['idea', 'script', 'edit', 'approval', 'posted'] as const).map((s) => (
+                      <option key={s} value={s}>{formatContentStage(s)}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
             ) : (
               <p className="text-sm text-[#54666E]">Select a scheduled item to preview details.</p>

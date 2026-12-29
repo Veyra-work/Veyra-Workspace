@@ -5,12 +5,15 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   AlertTriangle,
+  Archive,
   ArrowLeft,
   Download,
   History,
   Loader2,
   MessageSquare,
   Paperclip,
+  Pencil,
+  RotateCcw,
   Trash2,
   Upload,
   Video,
@@ -18,7 +21,10 @@ import {
 import {
   addTaskCommentAction,
   deleteTaskAttachmentAction,
+  deleteTaskCommentAction,
+  editTaskCommentAction,
   registerTaskAttachmentAction,
+  setTaskArchivedAction,
   updateTaskAction,
 } from '@/app/actions/tasks';
 import {
@@ -60,6 +66,8 @@ export function TaskDetailClient({
   members,
   canManage,
   isAssignee,
+  currentMemberId,
+  isOwner,
   timezone,
 }: {
   task: TaskWithRelations;
@@ -70,6 +78,8 @@ export function TaskDetailClient({
   members: MemberSummary[];
   canManage: boolean;
   isAssignee: boolean;
+  currentMemberId: string;
+  isOwner: boolean;
   timezone: string;
 }) {
   const router = useRouter();
@@ -83,6 +93,8 @@ export function TaskDetailClient({
   const [isBlocked, setIsBlocked] = useState(task.is_blocked);
   const [blockerReason, setBlockerReason] = useState(task.blocker_reason ?? '');
   const [commentBody, setCommentBody] = useState('');
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
+  const [editingCommentBody, setEditingCommentBody] = useState('');
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; msg: string } | null>(null);
   const [uploadPct, setUploadPct] = useState<number | null>(null);
   const [previewUrl, setPreviewUrl] = useState<{ url: string; name: string; mime: string } | null>(null);
@@ -254,10 +266,58 @@ export function TaskDetailClient({
   };
 
   const handleDeleteAttachment = (attachmentId: string) => {
+    if (!window.confirm('Remove this private attachment permanently?')) return;
     startTransition(async () => {
       const res = await deleteTaskAttachmentAction(attachmentId);
       if (!res.ok) {
         setFeedback({ kind: 'err', msg: res.error ?? 'Delete failed.' });
+        return;
+      }
+      router.refresh();
+    });
+  };
+
+  const handleToggleArchive = () => {
+    const nextArchived = !task.archived_at;
+    if (nextArchived && !window.confirm('Archive this task? It can be restored later.')) return;
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await setTaskArchivedAction({ id: task.id, archived: nextArchived });
+      if (!res.ok) {
+        setFeedback({ kind: 'err', msg: res.error ?? 'Archive update failed.' });
+        return;
+      }
+      setFeedback({ kind: 'ok', msg: nextArchived ? 'Task archived.' : 'Task restored.' });
+      router.refresh();
+    });
+  };
+
+  const handleSaveCommentEdit = (commentId: string) => {
+    if (!editingCommentBody.trim()) return;
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await editTaskCommentAction({
+        commentId,
+        taskId: task.id,
+        body: editingCommentBody,
+      });
+      if (!res.ok) {
+        setFeedback({ kind: 'err', msg: res.error ?? 'Could not edit comment.' });
+        return;
+      }
+      setEditingCommentId(null);
+      setEditingCommentBody('');
+      router.refresh();
+    });
+  };
+
+  const handleDeleteComment = (commentId: string) => {
+    if (!window.confirm('Delete this comment?')) return;
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await deleteTaskCommentAction({ commentId, taskId: task.id });
+      if (!res.ok) {
+        setFeedback({ kind: 'err', msg: res.error ?? 'Could not delete comment.' });
         return;
       }
       router.refresh();
@@ -276,6 +336,7 @@ export function TaskDetailClient({
         </Link>
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-xs text-[#54666E]">{task.task_code}</span>
+          {task.archived_at ? <Badge tone="neutral">Archived</Badge> : null}
           {task.is_blocked ? (
             <Badge tone="blocked">
               <AlertTriangle className="h-3 w-3" /> Blocked
@@ -289,6 +350,25 @@ export function TaskDetailClient({
                 From meeting{task.source_meeting_title ? `: ${task.source_meeting_title}` : ''}
               </Badge>
             </Link>
+          ) : null}
+          {canManage ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={isPending}
+              onClick={handleToggleArchive}
+            >
+              {task.archived_at ? (
+                <>
+                  <RotateCcw className="h-3.5 w-3.5" /> Restore
+                </>
+              ) : (
+                <>
+                  <Archive className="h-3.5 w-3.5" /> Archive
+                </>
+              )}
+            </Button>
           ) : null}
         </div>
       </div>
@@ -501,13 +581,13 @@ export function TaskDetailClient({
             ) : null}
 
             {previewUrl ? (
-              <div className="rounded-xl border border-[#143542]/18 bg-[#09171E]/85 p-3 space-y-2">
+              <div className="rounded-xl border border-[#143542]/18 bg-[#EAE3D3]/65 p-3 space-y-2">
                 <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="truncate font-medium text-[#7A5C27]">{previewUrl.name}</span>
+                  <span className="truncate font-semibold text-[#143542]">{previewUrl.name}</span>
                   <button
                     type="button"
                     onClick={() => setPreviewUrl(null)}
-                    className="text-[#54666E] hover:text-[#0B1D27] cursor-pointer"
+                    className="font-medium text-[#475A63] hover:text-[#0B1D27] cursor-pointer"
                   >
                     Close preview
                   </button>
@@ -524,7 +604,7 @@ export function TaskDetailClient({
                     data={previewUrl.url}
                     type="application/pdf"
                     aria-label={previewUrl.name}
-                    className="h-[380px] w-full rounded-lg border border-[#0B1D27]/8 bg-[#071015]"
+                    className="h-[380px] w-full rounded-lg border border-[#0B1D27]/10 bg-[#FCF9F2]"
                   >
                     <p className="p-4 text-xs text-[#475A63]">
                       Inline PDF preview is unavailable in this browser.{' '}
@@ -601,20 +681,85 @@ export function TaskDetailClient({
               {comments.length === 0 ? (
                 <p className="text-xs text-[#54666E]">No comments yet.</p>
               ) : (
-                comments.map((c) => (
-                  <div
-                    key={c.id}
-                    className="rounded-xl border border-[#0B1D27]/8 bg-[#EAE3D3]/45 p-3.5"
-                  >
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-semibold text-[#7A5C27]">{c.author_name}</span>
-                      <span className="text-[11px] text-[#54666E] tabular-nums">
-                        {formatZonedDateTime(c.created_at, timezone)}
-                      </span>
+                comments.map((c) => {
+                  const canModify = c.author_id === currentMemberId || isOwner;
+                  const isEditing = editingCommentId === c.id;
+                  return (
+                    <div
+                      key={c.id}
+                      className="rounded-xl border border-[#0B1D27]/8 bg-[#EAE3D3]/45 p-3.5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-semibold text-[#7A5C27]">
+                          {c.author_name}
+                          {c.edited_at ? (
+                            <span className="ml-1.5 font-normal text-[#54666E]">(edited)</span>
+                          ) : null}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] text-[#54666E] tabular-nums">
+                            {formatZonedDateTime(c.created_at, timezone)}
+                          </span>
+                          {canModify && !isEditing ? (
+                            <>
+                              <button
+                                type="button"
+                                aria-label="Edit comment"
+                                onClick={() => {
+                                  setEditingCommentId(c.id);
+                                  setEditingCommentBody(c.body);
+                                }}
+                                className="text-[#475A63] hover:text-[#143542] cursor-pointer"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                aria-label="Delete comment"
+                                onClick={() => handleDeleteComment(c.id)}
+                                className="text-[#8E2723] hover:opacity-75 cursor-pointer"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </>
+                          ) : null}
+                        </div>
+                      </div>
+                      {isEditing ? (
+                        <div className="mt-2 space-y-2">
+                          <Textarea
+                            rows={2}
+                            value={editingCommentBody}
+                            onChange={(e) => setEditingCommentBody(e.target.value)}
+                          />
+                          <div className="flex justify-end gap-2">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => {
+                                setEditingCommentId(null);
+                                setEditingCommentBody('');
+                              }}
+                            >
+                              Cancel
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={isPending || !editingCommentBody.trim()}
+                              onClick={() => handleSaveCommentEdit(c.id)}
+                            >
+                              Save
+                            </Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="mt-1.5 whitespace-pre-wrap text-sm text-[#0B1D27]">{c.body}</p>
+                      )}
                     </div>
-                    <p className="mt-1.5 whitespace-pre-wrap text-sm text-[#0B1D27]">{c.body}</p>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
 
