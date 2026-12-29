@@ -27,9 +27,9 @@ import {
   isDueThisWeek,
   isOverdue,
 } from '@/lib/timezone';
-import { LiquidGlass } from '@/components/ui/liquid-glass';
+import { formatTaskStatus } from '@/lib/format/labels';
 import { DashboardPulseCanvas } from '@/components/three/lazy-scenes';
-import { Badge, Button, EmptyState, Eyebrow } from '@/components/ui/primitives';
+import { Badge, Button, EmptyState } from '@/components/ui/primitives';
 
 export const metadata = {
   title: 'Home Dashboard',
@@ -59,7 +59,7 @@ export default async function HomeDashboardPage() {
         .limit(6),
     ]);
 
-  // Real derived My Work metrics — zero hardcoded stats
+  // Real derived My Work metrics — zero fabricated stats
   const myTasks = allTasks.filter((t) => t.owner_id === ctx.memberId);
   const myActiveTasks = myTasks.filter((t) => t.status !== 'done');
   const myDueThisWeek = myActiveTasks.filter((t) => isDueThisWeek(t.due_date, ctx.timezone));
@@ -75,7 +75,7 @@ export default async function HomeDashboardPage() {
   const upcomingMeetings = meetings
     .filter((m) => m.starts_at >= nowIso)
     .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
-    .slice(0, 4);
+    .slice(0, 3);
 
   const teamProgress = teams.map((team) => {
     const tTasks = allTasks.filter((tk) => tk.team_id === team.id);
@@ -90,146 +90,132 @@ export default async function HomeDashboardPage() {
   const canCreateContent = ctx.role === 'owner' || ctx.isMarketingMember;
 
   return (
-    <div className="space-y-6">
-      {/* Compact 3D Convergence Welcome Banner */}
-      <LiquidGlass
-        preset="vessel"
-        specular
-        className="min-h-[168px] rounded-[22px] border border-[#C9A96B]/22 sm:min-h-[192px]"
-      >
-        <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[22px] opacity-35 sm:opacity-100">
+    <div className="space-y-5">
+      {/* Compact Deep Navy Anchor Banner with Real-Data S2 Pulse */}
+      <section className="veyra-navy-banner relative overflow-hidden rounded-[20px]">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-[280px] hidden w-[260px] opacity-95 xl:block"
+        >
           <DashboardPulseCanvas
             completionRatio={completionRatio}
             hasBlocked={anyBlocked}
             pref={ctx.profile.quality_tier_pref}
           />
-          <div className="veyra-scrim-banner absolute inset-0" />
         </div>
-
-        <div className="relative z-10 flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-end sm:p-7">
+        <div className="relative z-10 flex flex-col justify-between gap-4 px-5 py-5 sm:flex-row sm:items-end sm:px-7 sm:py-6">
           <div className="max-w-xl">
-            <Eyebrow>
-              {ctx.workspaceName} · {ctx.timezone}
-            </Eyebrow>
             <h1
-              className="mt-1.5 text-3xl font-medium tracking-[-0.015em] text-[#F4EFE3] sm:text-4xl"
+              className="text-[28px] font-medium leading-[1.12] tracking-[-0.015em] text-[#F4EFE3] sm:text-[34px]"
               style={{ fontFamily: 'var(--font-display)' }}
             >
               Good to see you, {ctx.profile.display_name || ctx.profile.full_name}.
             </h1>
-            <p className="mt-1.5 text-sm text-[#C8C2B4] tabular-nums">
+            <p className="mt-1.5 text-sm text-[#C8D4D8] tabular-nums">
               {totalVisibleTasks === 0
                 ? 'No tasks recorded yet in your authorised scope.'
                 : `${doneVisibleTasks} of ${totalVisibleTasks} authorised tasks completed (${Math.round(
                     completionRatio * 100
-                  )}%).`}
+                  )}%)${anyBlocked ? ' · blocked items require attention' : ''}.`}
             </p>
           </div>
-
-          {/* Role-Gated Quick Actions */}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 shrink-0">
             {canCreateTask ? (
               <Button asChild size="sm">
                 <Link href="/tasks?new=1">
-                  <Plus className="h-3.5 w-3.5" />
-                  Create task
+                  <Plus className="h-3.5 w-3.5" /> New task
                 </Link>
               </Button>
             ) : null}
-            <Button asChild size="sm" variant="secondary">
+            <Button asChild size="sm" variant="dark-secondary">
               <Link href="/updates">
                 <ClipboardList className="h-3.5 w-3.5" />
                 {myUpdate?.status === 'submitted' ? 'View update' : 'Weekly update'}
               </Link>
             </Button>
             {canCreateMeeting ? (
-              <Button asChild size="sm" variant="secondary">
+              <Button asChild size="sm" variant="dark-secondary">
                 <Link href="/meetings?new=1">
-                  <Video className="h-3.5 w-3.5" />
-                  Add meeting
+                  <Video className="h-3.5 w-3.5" /> Add meeting
                 </Link>
               </Button>
             ) : null}
             {canCreateContent ? (
-              <Button asChild size="sm" variant="secondary">
+              <Button asChild size="sm" variant="dark-secondary">
                 <Link href="/content?new=1">
-                  <Calendar className="h-3.5 w-3.5" />
-                  New content
+                  <Calendar className="h-3.5 w-3.5" /> New content
                 </Link>
               </Button>
             ) : null}
           </div>
         </div>
-      </LiquidGlass>
+      </section>
 
-      {/* My Work — Real Database KPIs */}
-      <section aria-label="My work metrics" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      {/* Unified Single-Row KPI Strip */}
+      <section
+        aria-label="My work metrics"
+        className="veyra-card grid grid-cols-2 divide-y divide-[#0B1D27]/8 overflow-hidden rounded-[18px] sm:grid-cols-4 sm:divide-x sm:divide-y-0"
+      >
         {[
           {
             label: 'Assigned to me',
             value: myActiveTasks.length,
             sub: `${myTasks.filter((t) => t.status === 'done').length} completed`,
             href: '/my-tasks',
-            accent: 'text-[#F4EFE3]',
+            color: 'text-[#0B1D27]',
           },
           {
             label: 'Due this week',
             value: myDueThisWeek.length,
             sub: `Week of ${formatReadableDate(weekStart)}`,
             href: '/my-tasks?filter=week',
-            accent: 'text-[#EBE0A0]',
+            color: 'text-[#143542]',
           },
           {
             label: 'Overdue',
             value: myOverdue.length,
-            sub: 'Incomplete past deadline',
+            sub: myOverdue.length === 0 ? 'All on schedule' : 'Past deadline',
             href: '/my-tasks?filter=overdue',
-            accent: myOverdue.length > 0 ? 'text-[#F5928C]' : 'text-[#6ED3A7]',
+            color: myOverdue.length > 0 ? 'text-[#8E2723]' : 'text-[#165E44]',
           },
           {
             label: 'Blocked',
             value: myBlocked.length,
-            sub: 'Waiting on resolution',
+            sub: myBlocked.length > 0 ? 'Needs resolution' : 'No blockers',
             href: '/my-tasks?filter=blocked',
-            accent: myBlocked.length > 0 ? 'text-[#FFAC6B]' : 'text-[#6ED3A7]',
+            color: myBlocked.length > 0 ? 'text-[#9A3B12]' : 'text-[#165E44]',
           },
         ].map((kpi) => (
-          <Link key={kpi.label} href={kpi.href} className="group block">
-            <LiquidGlass
-              preset="vessel"
-              specular
-              className="h-full rounded-[18px] border border-[#F4EFE3]/12 p-4 transition-transform duration-200 group-hover:-translate-y-0.5 sm:p-5"
-            >
-              <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#9AA2A3]">
-                {kpi.label}
-              </p>
-              <p
-                className={`mt-2 text-3xl font-medium tabular-nums sm:text-4xl ${kpi.accent}`}
+          <Link
+            key={kpi.label}
+            href={kpi.href}
+            className="block px-5 py-4 transition-colors hover:bg-[#EAE3D3]/40 odd:border-r odd:border-[#0B1D27]/8 sm:odd:border-r-0"
+          >
+            <p className="text-xs font-medium text-[#475A63]">{kpi.label}</p>
+            <div className="mt-1 flex items-baseline gap-2.5">
+              <span
+                className={`text-3xl font-semibold leading-none tabular-nums ${kpi.color}`}
                 style={{ fontFamily: 'var(--font-display)' }}
               >
                 {kpi.value}
-              </p>
-              <p className="mt-1 text-xs text-[#C8C2B4]">{kpi.sub}</p>
-            </LiquidGlass>
+              </span>
+              <span className="text-xs text-[#54666E] truncate">{kpi.sub}</span>
+            </div>
           </Link>
         ))}
       </section>
 
-      {/* Main 2-Column Workspace Grid */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
         {/* Left: My Focus Tasks + Team Progress */}
-        <div className="space-y-5 xl:col-span-7">
-          <LiquidGlass preset="vessel" className="rounded-[20px] border border-[#F4EFE3]/12 p-5">
-            <div className="mb-4 flex items-center justify-between gap-2">
-              <div>
-                <Eyebrow>My Work</Eyebrow>
-                <h2 className="text-lg font-semibold text-[#F4EFE3]" style={{ fontFamily: 'var(--font-ui)' }}>
-                  Active tasks assigned to you
-                </h2>
-              </div>
+        <div className="space-y-5 xl:col-span-8">
+          <section className="veyra-card rounded-[18px] p-5">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h2 className="text-base font-semibold text-[#0B1D27]" style={{ fontFamily: 'var(--font-ui)' }}>
+                Active tasks assigned to you
+              </h2>
               <Link
                 href="/my-tasks"
-                className="inline-flex items-center gap-1 text-xs font-medium text-[#C9A96B] hover:text-[#EBE0A0]"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#7A5C27] hover:text-[#0B1D27]"
               >
                 View all <ArrowRight className="h-3.5 w-3.5" />
               </Link>
@@ -238,7 +224,7 @@ export default async function HomeDashboardPage() {
             {myActiveTasks.length === 0 ? (
               <EmptyState
                 icon={<CheckCircle2 className="h-5 w-5" />}
-                title="You’re clear."
+                title="You're clear."
                 description="No active tasks are currently assigned to you."
                 action={
                   <Button asChild size="sm" variant="secondary">
@@ -247,19 +233,23 @@ export default async function HomeDashboardPage() {
                 }
               />
             ) : (
-              <div className="divide-y divide-[#F4EFE3]/10">
+              <div className="divide-y divide-[#0B1D27]/7">
                 {myActiveTasks.slice(0, 6).map((tk) => {
                   const overdue = isOverdue(tk.due_date, tk.status, ctx.timezone);
                   return (
                     <Link
                       key={tk.id}
                       href={`/tasks/${tk.id}`}
-                      className="flex flex-col gap-2 py-3 transition-colors hover:bg-[#F4EFE3]/[0.03] sm:flex-row sm:items-center sm:justify-between sm:px-2 sm:rounded-xl"
+                      className="flex flex-col gap-1.5 rounded-xl px-2 py-3 -mx-2 transition-colors hover:bg-[#EAE3D3]/40 sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-[11px] font-mono text-[#9AA2A3]">{tk.task_code}</span>
-                          <span className="truncate text-sm font-medium text-[#F4EFE3]">{tk.title}</span>
+                          <span className="font-mono text-[11px] font-medium text-[#54666E]">
+                            {tk.task_code}
+                          </span>
+                          <span className="truncate text-sm font-medium text-[#0B1D27]">
+                            {tk.title}
+                          </span>
                           {tk.is_blocked ? (
                             <Badge tone="blocked">
                               <AlertTriangle className="h-3 w-3" /> Blocked
@@ -267,12 +257,14 @@ export default async function HomeDashboardPage() {
                           ) : null}
                           {overdue ? <Badge tone="overdue">Overdue</Badge> : null}
                         </div>
-                        <p className="mt-0.5 text-xs text-[#9AA2A3]">{tk.team_name}</p>
+                        <p className="mt-0.5 text-xs text-[#54666E]">{tk.team_name}</p>
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
-                        <Badge tone="neutral">{tk.status.replace('_', ' ')}</Badge>
+                        <Badge tone={tk.status === 'review' ? 'warning' : tk.status === 'in_progress' ? 'info' : 'neutral'}>
+                          {formatTaskStatus(tk.status)}
+                        </Badge>
                         {tk.due_date ? (
-                          <span className="inline-flex items-center gap-1 text-xs text-[#C8C2B4] tabular-nums">
+                          <span className="inline-flex items-center gap-1 text-xs text-[#475A63] tabular-nums">
                             <Clock className="h-3 w-3" />
                             {formatReadableDate(tk.due_date)}
                           </span>
@@ -283,20 +275,16 @@ export default async function HomeDashboardPage() {
                 })}
               </div>
             )}
-          </LiquidGlass>
+          </section>
 
-          {/* Team Progress */}
-          <LiquidGlass preset="vessel" className="rounded-[20px] border border-[#F4EFE3]/12 p-5">
-            <div className="mb-4 flex items-center justify-between gap-2">
-              <div>
-                <Eyebrow>Departments</Eyebrow>
-                <h2 className="text-lg font-semibold text-[#F4EFE3]" style={{ fontFamily: 'var(--font-ui)' }}>
-                  Team progress
-                </h2>
-              </div>
+          <section className="veyra-card rounded-[18px] p-5">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 className="text-base font-semibold text-[#0B1D27]" style={{ fontFamily: 'var(--font-ui)' }}>
+                Department progress
+              </h2>
               <Link
                 href="/teams"
-                className="inline-flex items-center gap-1 text-xs font-medium text-[#C9A96B] hover:text-[#EBE0A0]"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#7A5C27] hover:text-[#0B1D27]"
               >
                 Explore teams <ArrowRight className="h-3.5 w-3.5" />
               </Link>
@@ -309,123 +297,114 @@ export default async function HomeDashboardPage() {
                 description="Ask the Workspace Owner to assign you to a VEYRA team."
               />
             ) : (
-              <div className="space-y-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 {teamProgress.map(({ team, total, done, blocked, pct }) => (
                   <Link
                     key={team.id}
                     href={`/teams/${team.slug}`}
-                    className="block rounded-xl border border-[#F4EFE3]/10 bg-[#09171E]/45 p-3.5 transition-colors hover:border-[#C9A96B]/40"
+                    className="block rounded-xl bg-[#EAE3D3]/50 p-3.5 transition-colors hover:bg-[#DCEBE7]/65"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-[#F4EFE3]">{team.name}</span>
-                      <span className="text-xs text-[#C8C2B4] tabular-nums">
-                        {done}/{total} done · {pct}%
-                      </span>
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-[#0B1D27] truncate">{team.name}</span>
+                      <span className="shrink-0 font-semibold text-[#143542] tabular-nums">{pct}%</span>
                     </div>
-                    <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#F4EFE3]/10">
+                    <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#FCF9F2]">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-[#9F834E] via-[#C9A96B] to-[#EBE0A0] transition-all duration-500"
+                        className="h-full rounded-full bg-[#143542] transition-all duration-500"
                         style={{ width: `${pct}%` }}
                       />
                     </div>
-                    {blocked > 0 ? (
-                      <p className="mt-1.5 text-[11px] text-[#FFAC6B] tabular-nums">
-                        {blocked} blocked {blocked === 1 ? 'task' : 'tasks'} needing attention
-                      </p>
-                    ) : null}
+                    <p className="mt-1.5 text-[11px] text-[#54666E] tabular-nums">
+                      {done} of {total} done{blocked > 0 ? ` · ${blocked} blocked` : ''}
+                    </p>
                   </Link>
                 ))}
               </div>
             )}
-          </LiquidGlass>
+          </section>
         </div>
 
-        {/* Right: Weekly Update Status + Announcements + Upcoming Meetings + Activity */}
-        <div className="space-y-5 xl:col-span-5">
-          {/* Weekly Update Status */}
-          <LiquidGlass preset="vessel" className="rounded-[20px] border border-[#F4EFE3]/12 p-5">
-            <Eyebrow>Weekly Cadence</Eyebrow>
-            <div className="mt-2 flex items-center justify-between gap-3">
+        {/* Right Rail */}
+        <div className="space-y-5 xl:col-span-4">
+          <section className="veyra-card rounded-[18px] p-5">
+            <div className="flex items-center justify-between gap-3">
               <div>
-                <h2 className="text-base font-semibold text-[#F4EFE3]">Weekly Update</h2>
-                <p className="text-xs text-[#C8C2B4]">
-                  Week of {formatReadableDate(weekStart)}
-                </p>
+                <h2 className="text-base font-semibold text-[#0B1D27]" style={{ fontFamily: 'var(--font-ui)' }}>
+                  Weekly update
+                </h2>
+                <p className="text-xs text-[#54666E]">Week of {formatReadableDate(weekStart)}</p>
               </div>
               {myUpdate?.status === 'submitted' ? (
                 <Badge tone="success">Submitted</Badge>
               ) : myUpdate?.status === 'draft' ? (
-                <Badge tone="warning">Draft saved</Badge>
+                <Badge tone="warning">Draft</Badge>
               ) : (
                 <Badge tone="overdue">Pending</Badge>
               )}
             </div>
-            <div className="mt-4">
-              <Button asChild size="sm" variant="secondary" className="w-full">
-                <Link href="/updates">
-                  {myUpdate?.status === 'submitted' ? 'Review or update report' : 'Submit Done / Doing / Stuck'}
-                </Link>
-              </Button>
-            </div>
-          </LiquidGlass>
+            <Button asChild size="sm" variant="secondary" className="mt-3.5 w-full">
+              <Link href="/updates">
+                {myUpdate?.status === 'submitted' ? 'Review report' : 'Submit Done / Doing / Stuck'}
+              </Link>
+            </Button>
+          </section>
 
-          {/* Announcements */}
-          <LiquidGlass preset="vessel" className="rounded-[20px] border border-[#F4EFE3]/12 p-5">
+          <section className="veyra-card rounded-[18px] p-5">
             <div className="mb-3 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Megaphone className="h-4 w-4 text-[#C9A96B]" />
-                <h2 className="text-base font-semibold text-[#F4EFE3]">Announcements</h2>
+                <Megaphone className="h-4 w-4 text-[#7A5C27]" />
+                <h2 className="text-base font-semibold text-[#0B1D27]" style={{ fontFamily: 'var(--font-ui)' }}>
+                  Announcements
+                </h2>
               </div>
-              <Link href="/teams#announcements" className="text-xs text-[#C9A96B] hover:text-[#EBE0A0]">
+              <Link href="/teams#announcements" className="text-xs font-semibold text-[#7A5C27]">
                 Manage
               </Link>
             </div>
             {announcements.length === 0 ? (
-              <p className="text-xs text-[#9AA2A3]">No announcements published yet.</p>
+              <p className="text-xs text-[#54666E]">No announcements published yet.</p>
             ) : (
-              <div className="space-y-3">
+              <div className="divide-y divide-[#0B1D27]/7">
                 {announcements.slice(0, 3).map((ann) => (
-                  <div
-                    key={ann.id}
-                    className="rounded-xl border border-[#F4EFE3]/10 bg-[#09171E]/50 p-3"
-                  >
-                    <div className="flex flex-wrap items-center gap-2">
+                  <div key={ann.id} className="py-3 first:pt-0 last:pb-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       {ann.is_pinned ? <Badge tone="gold">Pinned</Badge> : null}
                       <Badge tone="neutral">
                         {ann.scope === 'workspace' ? 'All teams' : ann.team_name ?? 'Team'}
                       </Badge>
                     </div>
-                    <h3 className="mt-1.5 text-sm font-semibold text-[#F4EFE3]">{ann.title}</h3>
-                    <p className="mt-1 line-clamp-2 text-xs text-[#C8C2B4]">{ann.body}</p>
-                    <p className="mt-1.5 text-[11px] text-[#9AA2A3]">
+                    <h3 className="mt-1.5 text-sm font-semibold text-[#0B1D27]">{ann.title}</h3>
+                    <p className="mt-1 line-clamp-2 text-xs text-[#475A63]">{ann.body}</p>
+                    <p className="mt-1 text-[11px] text-[#54666E]">
                       {ann.author_name} · {formatZonedDateTime(ann.published_at, ctx.timezone)}
                     </p>
                   </div>
                 ))}
               </div>
             )}
-          </LiquidGlass>
+          </section>
 
-          {/* Upcoming Meetings */}
-          <LiquidGlass preset="vessel" className="rounded-[20px] border border-[#F4EFE3]/12 p-5">
+          <section className="veyra-card rounded-[18px] p-5">
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-base font-semibold text-[#F4EFE3]">Upcoming meetings</h2>
-              <Link href="/meetings" className="text-xs text-[#C9A96B] hover:text-[#EBE0A0]">
-                All meetings
+              <h2 className="text-base font-semibold text-[#0B1D27]" style={{ fontFamily: 'var(--font-ui)' }}>
+                Upcoming meetings
+              </h2>
+              <Link href="/meetings" className="text-xs font-semibold text-[#7A5C27]">
+                All
               </Link>
             </div>
             {upcomingMeetings.length === 0 ? (
-              <p className="text-xs text-[#9AA2A3]">No upcoming meetings scheduled.</p>
+              <p className="text-xs text-[#54666E]">No upcoming meetings scheduled.</p>
             ) : (
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 {upcomingMeetings.map((m) => (
                   <Link
                     key={m.id}
                     href={`/meetings/${m.id}`}
-                    className="block rounded-xl border border-[#F4EFE3]/10 bg-[#09171E]/45 p-3 hover:border-[#C9A96B]/40"
+                    className="block rounded-xl bg-[#EAE3D3]/50 p-3 transition-colors hover:bg-[#DCEBE7]/65"
                   >
-                    <p className="text-sm font-medium text-[#F4EFE3]">{m.title}</p>
-                    <p className="mt-0.5 text-xs text-[#C8C2B4] tabular-nums">
+                    <p className="text-sm font-semibold text-[#0B1D27]">{m.title}</p>
+                    <p className="mt-0.5 text-xs text-[#54666E] tabular-nums">
                       {formatZonedDateTime(m.starts_at, ctx.timezone)}
                       {m.team_name ? ` · ${m.team_name}` : ' · Cross-team'}
                     </p>
@@ -433,13 +412,14 @@ export default async function HomeDashboardPage() {
                 ))}
               </div>
             )}
-          </LiquidGlass>
+          </section>
 
-          {/* Recent Activity */}
-          <LiquidGlass preset="vessel" className="rounded-[20px] border border-[#F4EFE3]/12 p-5">
-            <h2 className="mb-3 text-base font-semibold text-[#F4EFE3]">Recent activity</h2>
+          <section className="veyra-card rounded-[18px] p-5">
+            <h2 className="mb-3 text-base font-semibold text-[#0B1D27]" style={{ fontFamily: 'var(--font-ui)' }}>
+              Recent activity
+            </h2>
             {(recentActivity ?? []).length === 0 ? (
-              <p className="text-xs text-[#9AA2A3]">Activity will appear as tasks move.</p>
+              <p className="text-xs text-[#54666E]">Activity will appear as tasks move.</p>
             ) : (
               <div className="space-y-2.5">
                 {(recentActivity ?? []).map((ev) => {
@@ -454,18 +434,18 @@ export default async function HomeDashboardPage() {
                     <Link
                       key={ev.id as string}
                       href={`/tasks/${ev.task_id as string}`}
-                      className="flex items-start justify-between gap-2 text-xs hover:text-[#EBE0A0]"
+                      className="flex items-start justify-between gap-2 text-xs text-[#475A63] hover:text-[#143542]"
                     >
-                      <span className="text-[#C8C2B4]">
-                        <strong className="text-[#F4EFE3]">
+                      <span>
+                        <strong className="font-semibold text-[#0B1D27]">
                           {prof?.display_name || prof?.full_name || 'System'}
                         </strong>{' '}
                         {String(ev.action).replace(/_/g, ' ')}{' '}
-                        <span className="font-mono text-[#C9A96B]">
+                        <span className="font-mono font-medium text-[#7A5C27]">
                           {(taskObj as { task_code?: string } | undefined)?.task_code}
                         </span>
                       </span>
-                      <span className="shrink-0 text-[11px] text-[#9AA2A3] tabular-nums">
+                      <span className="shrink-0 text-[11px] text-[#54666E] tabular-nums">
                         {formatZonedDateTime(ev.created_at as string, ctx.timezone)}
                       </span>
                     </Link>
@@ -473,7 +453,7 @@ export default async function HomeDashboardPage() {
                 })}
               </div>
             )}
-          </LiquidGlass>
+          </section>
         </div>
       </div>
     </div>

@@ -45,7 +45,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#0E1A20',
+  themeColor: '#0B1D27',
   width: 'device-width',
   initialScale: 1,
 };
@@ -60,7 +60,7 @@ export default function RootLayout({
       lang="en"
       className={`${cormorant.variable} ${manrope.variable} ${inter.variable} ${jost.variable}`}
     >
-      <body className="min-h-svh bg-[#071015] text-[#F4EFE3] antialiased">
+      <body className="min-h-svh bg-[#F4EFE3] text-[#0B1D27] antialiased">
         {/* Global hidden SVG optical displacement filter used by Chromium-gated LiquidGlass */}
         <svg
           width="0"
@@ -89,7 +89,7 @@ export default function RootLayout({
               <feDisplacementMap
                 in="SourceGraphic"
                 in2="normalMap"
-                scale="10"
+                scale="6"
                 xChannelSelector="R"
                 yChannelSelector="G"
               />

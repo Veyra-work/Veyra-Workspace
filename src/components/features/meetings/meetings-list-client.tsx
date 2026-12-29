@@ -107,20 +107,20 @@ export function MeetingsListClient({
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {meetings.map((m) => (
             <Link key={m.id} href={`/meetings/${m.id}`} className="group block">
-              <LiquidGlass preset="vessel" specular className="h-full rounded-[20px] border border-[#F4EFE3]/12 p-5 transition-transform group-hover:-translate-y-0.5">
+              <LiquidGlass preset="vessel" specular className="h-full rounded-[20px] border border-[#0B1D27]/8 p-5 transition-transform group-hover:-translate-y-0.5">
                 <div className="flex items-center justify-between gap-2">
                   <Badge tone="info">{m.team_name ?? 'Cross-team'}</Badge>
-                  <span className="text-xs text-[#C8C2B4] tabular-nums">
+                  <span className="text-xs text-[#475A63] tabular-nums">
                     {formatZonedDateTime(m.starts_at, timezone)}
                   </span>
                 </div>
-                <h2 className="mt-2.5 text-2xl font-medium text-[#F4EFE3]" style={{ fontFamily: 'var(--font-display)' }}>
+                <h2 className="mt-2.5 text-2xl font-medium text-[#0B1D27]" style={{ fontFamily: 'var(--font-display)' }}>
                   {m.title}
                 </h2>
                 {m.agenda_md ? (
-                  <p className="mt-1.5 line-clamp-2 text-xs text-[#C8C2B4]">{m.agenda_md}</p>
+                  <p className="mt-1.5 line-clamp-2 text-xs text-[#475A63]">{m.agenda_md}</p>
                 ) : null}
-                <div className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-[#C9A96B]">
+                <div className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-[#7A5C27]">
                   Open notes & action items <ArrowRight className="h-3.5 w-3.5" />
                 </div>
               </LiquidGlass>
@@ -139,16 +139,16 @@ export function MeetingsListClient({
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
           >
             <motion.div onClick={(e) => e.stopPropagation()} className="w-full max-w-lg max-h-[90svh] overflow-y-auto">
-              <LiquidGlass preset="modal" className="rounded-[24px] border border-[#F4EFE3]/18 p-6">
+              <LiquidGlass preset="modal" className="rounded-[24px] border border-[#0B1D27]/12 p-6">
                 <div className="mb-4 flex items-center justify-between">
-                  <h2 className="text-2xl font-medium text-[#F4EFE3]" style={{ fontFamily: 'var(--font-display)' }}>
+                  <h2 className="text-2xl font-medium text-[#0B1D27]" style={{ fontFamily: 'var(--font-display)' }}>
                     Schedule Meeting
                   </h2>
-                  <button type="button" onClick={() => setOpen(false)} className="text-[#9AA2A3] cursor-pointer">
+                  <button type="button" onClick={() => setOpen(false)} className="text-[#54666E] cursor-pointer">
                     <X className="h-4 w-4" />
                   </button>
                 </div>
-                {err ? <p className="mb-3 text-xs text-[#F5928C]">{err}</p> : null}
+                {err ? <p className="mb-3 text-xs text-[#8E2723]">{err}</p> : null}
                 <form onSubmit={handleCreate} className="space-y-3.5">
                   <div className="space-y-1">
                     <Label htmlFor="m-title">Title</Label>
@@ -190,8 +190,8 @@ export function MeetingsListClient({
                               onClick={() => toggleParticipant(m.memberId)}
                               className={`rounded-full border px-3 py-1 text-xs cursor-pointer ${
                                 active
-                                  ? 'border-[#C9A96B]/60 bg-[#C9A96B]/20 text-[#EBE0A0]'
-                                  : 'border-[#F4EFE3]/15 text-[#C8C2B4]'
+                                  ? 'border-[#143542]/45 bg-[#C9A96B]/20 text-[#7A5C27]'
+                                  : 'border-[#0B1D27]/12 text-[#475A63]'
                               }`}
                             >
                               {m.fullName}

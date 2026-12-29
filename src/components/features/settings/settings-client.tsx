@@ -162,8 +162,8 @@ export function SettingsClient({
           role={feedback.kind === 'err' ? 'alert' : 'status'}
           className={`rounded-xl border px-4 py-2.5 text-xs ${
             feedback.kind === 'err'
-              ? 'border-[#F5928C]/40 bg-[#B43A34]/20 text-[#F5928C]'
-              : 'border-[#6ED3A7]/35 bg-[#26805C]/20 text-[#6ED3A7]'
+              ? 'border-[#8E2723]/25 bg-[#FCE8E6] text-[#8E2723]'
+              : 'border-[#165E44]/25 bg-[#E1F2EB] text-[#165E44]'
           }`}
         >
           {feedback.msg}
@@ -171,9 +171,9 @@ export function SettingsClient({
       ) : null}
 
       {/* Profile & 3D Quality Preferences */}
-      <LiquidGlass preset="vessel" className="rounded-[22px] border border-[#F4EFE3]/12 p-5 sm:p-6">
+      <LiquidGlass preset="vessel" className="rounded-[22px] border border-[#0B1D27]/8 p-5 sm:p-6">
         <Eyebrow>Personal</Eyebrow>
-        <h2 className="mt-1 text-lg font-semibold text-[#F4EFE3]">Profile & Visual Preferences</h2>
+        <h2 className="mt-1 text-lg font-semibold text-[#0B1D27]">Profile & Visual Preferences</h2>
         <form onSubmit={handleSaveProfile} className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1">
             <Label htmlFor="pr-name">Full Name</Label>
@@ -197,7 +197,7 @@ export function SettingsClient({
             </Select>
           </div>
           <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-3">
-            <label className="inline-flex items-center gap-2 text-sm text-[#C8C2B4] cursor-pointer">
+            <label className="inline-flex items-center gap-2 text-sm text-[#475A63] cursor-pointer">
               <input
                 type="checkbox"
                 checked={emailNotifications}
@@ -219,8 +219,8 @@ export function SettingsClient({
           {/* Invitations */}
           <LiquidGlass preset="vessel" className="rounded-[22px] border border-[#C9A96B]/22 p-5 sm:p-6 space-y-4">
             <div className="flex items-center gap-2">
-              <UserPlus className="h-4 w-4 text-[#C9A96B]" />
-              <h2 className="text-lg font-semibold text-[#F4EFE3]">Invite Team Member</h2>
+              <UserPlus className="h-4 w-4 text-[#7A5C27]" />
+              <h2 className="text-lg font-semibold text-[#0B1D27]">Invite Team Member</h2>
             </div>
             <form onSubmit={handleInvite} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Input type="email" required placeholder="member@domain.com" value={invEmail} onChange={(e) => setInvEmail(e.target.value)} />
@@ -236,7 +236,7 @@ export function SettingsClient({
                 ))}
               </Select>
               <Button type="submit" disabled={isPending}>Send invite</Button>
-              <label className="inline-flex items-center gap-2 text-xs text-[#C8C2B4] sm:col-span-2 lg:col-span-4 cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-xs text-[#475A63] sm:col-span-2 lg:col-span-4 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={invIsHead}
@@ -248,18 +248,18 @@ export function SettingsClient({
             </form>
 
             {inviteUrlPreview ? (
-              <div className="rounded-xl border border-[#F2C97D]/40 bg-[#BA862A]/15 p-3 text-xs text-[#F2C97D] break-all">
+              <div className="rounded-xl border border-[#F2C97D]/40 bg-[#BA862A]/15 p-3 text-xs text-[#7A520B] break-all">
                 <strong>One-time link (dev filter suppressed email):</strong> {inviteUrlPreview}
               </div>
             ) : null}
 
             {invitations.length > 0 ? (
-              <div className="divide-y divide-[#F4EFE3]/10 pt-2">
+              <div className="divide-y divide-[#0B1D27]/7 pt-2">
                 {invitations.map((inv) => (
                   <div key={inv.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs">
                     <div>
-                      <span className="font-medium text-[#F4EFE3]">{inv.email}</span>{' '}
-                      <span className="text-[#9AA2A3]">({ROLE_LABELS[inv.role]})</span>
+                      <span className="font-medium text-[#0B1D27]">{inv.email}</span>{' '}
+                      <span className="text-[#54666E]">({ROLE_LABELS[inv.role]})</span>
                     </div>
                     <div className="flex items-center gap-2">
                       {inv.accepted_at ? (
@@ -291,18 +291,18 @@ export function SettingsClient({
           </LiquidGlass>
 
           {/* Member Roster & Team Assignments */}
-          <LiquidGlass preset="vessel" className="rounded-[22px] border border-[#F4EFE3]/12 p-5 sm:p-6 space-y-4">
+          <LiquidGlass preset="vessel" className="rounded-[22px] border border-[#0B1D27]/8 p-5 sm:p-6 space-y-4">
             <div className="flex items-center gap-2">
-              <Shield className="h-4 w-4 text-[#C9A96B]" />
-              <h2 className="text-lg font-semibold text-[#F4EFE3]">Members & Team Assignments</h2>
+              <Shield className="h-4 w-4 text-[#7A5C27]" />
+              <h2 className="text-lg font-semibold text-[#0B1D27]">Members & Team Assignments</h2>
             </div>
             <div className="space-y-3">
               {members.map((m) => (
-                <div key={m.memberId} className="rounded-xl border border-[#F4EFE3]/10 bg-[#09171E]/55 p-4 space-y-3">
+                <div key={m.memberId} className="rounded-xl border border-[#0B1D27]/8 bg-[#EAE3D3]/45 p-4 space-y-3">
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                      <p className="text-sm font-semibold text-[#F4EFE3]">{m.fullName}</p>
-                      <p className="text-xs text-[#9AA2A3]">{m.email}</p>
+                      <p className="text-sm font-semibold text-[#0B1D27]">{m.fullName}</p>
+                      <p className="text-xs text-[#54666E]">{m.email}</p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <Select
@@ -355,7 +355,7 @@ export function SettingsClient({
                       const assigned = Boolean(row);
                       const isHead = Boolean(row?.is_head);
                       return (
-                        <div key={t.id} className="inline-flex items-center gap-1 rounded-full border border-[#F4EFE3]/15 bg-[#133443]/60 px-2.5 py-1 text-[11px]">
+                        <div key={t.id} className="inline-flex items-center gap-1 rounded-full border border-[#0B1D27]/12 bg-[#133443]/60 px-2.5 py-1 text-[11px]">
                           <button
                             type="button"
                             onClick={() =>
@@ -369,7 +369,7 @@ export function SettingsClient({
                                 router.refresh();
                               })
                             }
-                            className={`cursor-pointer ${assigned ? 'text-[#EBE0A0] font-medium' : 'text-[#9AA2A3]'}`}
+                            className={`cursor-pointer ${assigned ? 'text-[#7A5C27] font-medium' : 'text-[#54666E]'}`}
                           >
                             {assigned ? '✓ ' : '+ '}
                             {t.name}
@@ -389,7 +389,7 @@ export function SettingsClient({
                                 })
                               }
                               className={`ml-1 rounded px-1.5 py-0.5 text-[10px] cursor-pointer ${
-                                isHead ? 'bg-[#C9A96B] text-[#091319] font-semibold' : 'bg-white/10 text-[#C8C2B4]'
+                                isHead ? 'bg-[#143542] text-[#F4EFE3] font-semibold' : 'bg-white/10 text-[#475A63]'
                               }`}
                             >
                               {isHead ? 'Head' : 'Set Head'}
@@ -405,9 +405,9 @@ export function SettingsClient({
           </LiquidGlass>
 
           {/* Workspace Policy Settings */}
-          <LiquidGlass preset="vessel" className="rounded-[22px] border border-[#F4EFE3]/12 p-5 sm:p-6">
+          <LiquidGlass preset="vessel" className="rounded-[22px] border border-[#0B1D27]/8 p-5 sm:p-6">
             <Eyebrow>Owner Policy</Eyebrow>
-            <h2 className="mt-1 text-lg font-semibold text-[#F4EFE3]">Workspace Configuration</h2>
+            <h2 className="mt-1 text-lg font-semibold text-[#0B1D27]">Workspace Configuration</h2>
             <form onSubmit={handleSaveWorkspace} className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <div className="space-y-1">
                 <Label htmlFor="ws-name">Workspace Name</Label>
@@ -415,7 +415,20 @@ export function SettingsClient({
               </div>
               <div className="space-y-1">
                 <Label htmlFor="ws-tz">Timezone</Label>
-                <Input id="ws-tz" value={tz} onChange={(e) => setTz(e.target.value)} />
+                <Select id="ws-tz" value={tz} onChange={(e) => setTz(e.target.value)}>
+                  {[
+                    'Asia/Kolkata',
+                    'UTC',
+                    'Asia/Dubai',
+                    'Asia/Singapore',
+                    'Europe/London',
+                    'Europe/Berlin',
+                    'America/New_York',
+                    'America/Los_Angeles',
+                  ].map((z) => (
+                    <option key={z} value={z}>{z}</option>
+                  ))}
+                </Select>
               </div>
               <div className="space-y-1">
                 <Label htmlFor="ws-exp">Invite Expiry (hours)</Label>
@@ -439,7 +452,7 @@ export function SettingsClient({
                   <Input id="ws-mm" type="number" min={0} max={59} value={dueMin} onChange={(e) => setDueMin(Number(e.target.value))} />
                 </div>
               </div>
-              <div className="flex flex-col justify-end gap-2 text-xs text-[#C8C2B4]">
+              <div className="flex flex-col justify-end gap-2 text-xs text-[#475A63]">
                 <label className="inline-flex items-center gap-2 cursor-pointer">
                   <input type="checkbox" checked={allowEditAfterSubmit} onChange={(e) => setAllowEditAfterSubmit(e.target.checked)} className="h-4 w-4 accent-[#C9A96B]" />
                   Allow editing updates after submit
@@ -456,20 +469,20 @@ export function SettingsClient({
           </LiquidGlass>
 
           {/* Audit Logs */}
-          <LiquidGlass preset="vessel" className="rounded-[22px] border border-[#F4EFE3]/12 p-5 sm:p-6 space-y-3">
+          <LiquidGlass preset="vessel" className="rounded-[22px] border border-[#0B1D27]/8 p-5 sm:p-6 space-y-3">
             <Eyebrow>Security</Eyebrow>
-            <h2 className="text-lg font-semibold text-[#F4EFE3]">Recent Audit Logs</h2>
+            <h2 className="text-lg font-semibold text-[#0B1D27]">Recent Audit Logs</h2>
             {auditLogs.length === 0 ? (
-              <p className="text-xs text-[#9AA2A3]">No privileged events recorded yet.</p>
+              <p className="text-xs text-[#54666E]">No privileged events recorded yet.</p>
             ) : (
-              <div className="divide-y divide-[#F4EFE3]/10 text-xs">
+              <div className="divide-y divide-[#0B1D27]/7 text-xs">
                 {auditLogs.map((log) => (
                   <div key={log.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                    <span className="text-[#F4EFE3]">
-                      <strong className="text-[#EBE0A0]">{log.action}</strong> on{' '}
-                      <span className="font-mono text-[#9AA2A3]">{log.target_table}</span>
+                    <span className="text-[#0B1D27]">
+                      <strong className="text-[#7A5C27]">{log.action}</strong> on{' '}
+                      <span className="font-mono text-[#54666E]">{log.target_table}</span>
                     </span>
-                    <span className="text-[11px] text-[#9AA2A3] tabular-nums">
+                    <span className="text-[11px] text-[#54666E] tabular-nums">
                       {formatZonedDateTime(log.created_at, ctx.timezone)}
                     </span>
                   </div>
@@ -481,23 +494,23 @@ export function SettingsClient({
       ) : null}
 
       {/* 3D Asset Credits & Licences */}
-      <LiquidGlass preset="vessel" className="rounded-[22px] border border-[#F4EFE3]/12 p-5 sm:p-6 space-y-3">
+      <LiquidGlass preset="vessel" className="rounded-[22px] border border-[#0B1D27]/8 p-5 sm:p-6 space-y-3">
         <div className="flex items-center gap-2">
-          <Award className="h-4 w-4 text-[#C9A96B]" />
-          <h2 className="text-lg font-semibold text-[#F4EFE3]">3D Asset Attribution & Licences</h2>
+          <Award className="h-4 w-4 text-[#7A5C27]" />
+          <h2 className="text-lg font-semibold text-[#0B1D27]">Credits & Licences</h2>
         </div>
-        <div className="divide-y divide-[#F4EFE3]/10 text-xs">
+        <div className="divide-y divide-[#0B1D27]/7 text-xs">
           {THREE_D_CREDITS.map((c) => (
             <div key={c.title} className="py-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold text-[#F4EFE3]">{c.title}</span>
+                <span className="font-semibold text-[#0B1D27]">{c.title}</span>
                 <Badge tone="gold">{c.licence}</Badge>
               </div>
-              <p className="mt-0.5 text-[#C8C2B4]">{c.creator}</p>
-              <p className="mt-1 text-[#9AA2A3]">
+              <p className="mt-0.5 text-[#475A63]">{c.creator}</p>
+              <p className="mt-1 text-[#54666E]">
                 {c.note}{' '}
                 {c.sourceUrl ? (
-                  <a href={c.sourceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-[#EBE0A0] underline">
+                  <a href={c.sourceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-[#7A5C27] underline">
                     Source <ExternalLink className="h-3 w-3" />
                   </a>
                 ) : null}

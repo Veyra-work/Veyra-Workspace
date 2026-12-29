@@ -44,8 +44,9 @@ export function ForgotPasswordForm() {
         </p>
       ) : null}
       <div className="space-y-1.5">
-        <Label htmlFor="rec-email">Work Email</Label>
+        <Label surface="dark" htmlFor="rec-email">Work Email</Label>
         <Input
+          surface="dark"
           id="rec-email"
           type="email"
           required

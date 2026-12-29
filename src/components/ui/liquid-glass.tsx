@@ -1,25 +1,34 @@
 'use client';
 
-import React, { useRef, useSyncExternalStore } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 
-export type LiquidGlassPreset = 'sidebar' | 'nav' | 'vessel' | 'control' | 'modal';
+export type LiquidGlassPreset =
+  | 'sidebar'
+  | 'nav'
+  | 'vessel'
+  | 'control'
+  | 'modal'
+  | 'modal-dark'
+  | 'control-dark';
 
 const PRESET_CLASS: Record<LiquidGlassPreset, string> = {
-  sidebar: 'veyra-lg-sidebar',
+  sidebar: 'veyra-lg-sidebar veyra-glass-dark-rim',
   nav: 'veyra-lg-nav',
   vessel: 'veyra-lg-vessel',
   control: 'veyra-lg-control',
   modal: 'veyra-lg-modal',
+  'modal-dark': 'veyra-lg-modal-dark veyra-glass-dark-rim',
+  'control-dark': 'veyra-lg-control-dark veyra-glass-dark-rim',
 };
 
 interface LiquidGlassProps extends React.HTMLAttributes<HTMLDivElement> {
   preset?: LiquidGlassPreset;
-  /** Enables subtle SVG optical displacement refraction on capable Chromium desktops. */
+  /** Enables subtle SVG contour refraction on Chromium desktops >= 1024px (empty backdrop only). */
   refract?: boolean;
-  /** Enables subtle pointer-tracking champagne/cyan specular sheen. */
+  /** Enables pointer-tracked soft directional sheen on mouse devices (zero React re-renders). */
   specular?: boolean;
-  /** Hides the prismatic 1px edge border if custom borders are needed. */
+  /** Shows the 1px masked prismatic edge rim. */
   prismRim?: boolean;
   /** Shows the crisp top horizontal optical highlight lip. */
   topLip?: boolean;
@@ -27,11 +36,11 @@ interface LiquidGlassProps extends React.HTMLAttributes<HTMLDivElement> {
   loading?: boolean;
 }
 
-function canUseSvgRefraction(): boolean {
+function evaluateRefractionSupport(): boolean {
   if (typeof window === 'undefined' || typeof CSS === 'undefined' || !CSS.supports) {
     return false;
   }
-  if (window.innerWidth < 768) return false;
+  if (window.innerWidth < 1024) return false;
   if (window.matchMedia('(prefers-reduced-transparency: reduce)').matches) return false;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
   const ua = navigator.userAgent;
@@ -44,10 +53,9 @@ function canUseSvgRefraction(): boolean {
 }
 
 /**
- * Layered optical Liquid Glass surface.
- * Combines translucent depth, masked prismatic edge rim, top specular lip,
- * pointer-tracked sheen, and strictly gated SVG displacement refraction.
- * Degrades cleanly under prefers-reduced-transparency and non-Chromium engines.
+ * Selective Optical Liquid Glass surface.
+ * Dynamically reacts to resize, prefers-reduced-transparency, and prefers-reduced-motion.
+ * Never applies SVG displacement to text, icons, or inputs — only to an empty backdrop layer.
  */
 export function LiquidGlass({
   preset = 'vessel',
@@ -63,11 +71,24 @@ export function LiquidGlass({
   ...props
 }: LiquidGlassProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const refractSupported = useSyncExternalStore(
-    () => () => {},
-    () => canUseSvgRefraction(),
-    () => false
-  );
+  const [refractSupported, setRefractSupported] = useState(false);
+
+  useEffect(() => {
+    if (!refract || typeof window === 'undefined') return;
+    const mqTrans = window.matchMedia('(prefers-reduced-transparency: reduce)');
+    const mqMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => setRefractSupported(evaluateRefractionSupport());
+    update();
+    mqTrans.addEventListener('change', update);
+    mqMotion.addEventListener('change', update);
+    window.addEventListener('resize', update, { passive: true });
+    return () => {
+      mqTrans.removeEventListener('change', update);
+      mqMotion.removeEventListener('change', update);
+      window.removeEventListener('resize', update);
+    };
+  }, [refract]);
+
   const useRefract = refract && refractSupported;
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {

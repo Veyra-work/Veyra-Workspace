@@ -8,6 +8,7 @@ import { AlertCircle, ArrowRight, CheckCircle2, KeyRound, Loader2, Mail } from '
 import { sendMagicLinkAction, signInWithPasswordAction } from '@/app/actions/auth';
 import { sanitizeNextPath } from '@/lib/auth/redirects';
 import { Button, Eyebrow, Input, Label } from '@/components/ui/primitives';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 
 export function LoginForm({
   setupPending = false,
@@ -61,97 +62,71 @@ export function LoginForm({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div>
-        <Eyebrow>VEYRA Workspace</Eyebrow>
+        <Eyebrow surface="dark">VEYRA Workspace</Eyebrow>
         <h1
-          className="mt-1.5 text-3xl font-medium tracking-[-0.015em] text-[#F4EFE3] sm:text-[2.25rem]"
+          className="mt-1 text-[28px] font-medium leading-[1.1] tracking-[-0.015em] text-[#F4EFE3] sm:text-[32px]"
           style={{ fontFamily: 'var(--font-display)' }}
         >
           Welcome back.
         </h1>
-        <p className="mt-1.5 text-sm text-[#C8C2B4]">
+        <p className="mt-1 text-[13px] text-[#C8C2B4]">
           Sign in with your invited VEYRA account. Public registration is disabled.
         </p>
       </div>
 
       {setupPending ? (
-        <div className="rounded-xl border border-[#F2C97D]/35 bg-[#BA862A]/15 px-3.5 py-3 text-xs leading-relaxed text-[#F2C97D]">
-          <strong className="font-semibold">Backend Setup Pending:</strong> Add your Supabase
-          credentials to <code className="rounded bg-black/30 px-1">.env.local</code>, apply the
-          SQL migrations in <code className="rounded bg-black/30 px-1">supabase/migrations/</code>,
-          and run the owner bootstrap script to activate live authentication.
+        <div className="rounded-xl border border-[#F2C97D]/35 bg-[#BA862A]/16 px-3 py-2.5 text-xs leading-relaxed text-[#F2C97D]">
+          <strong className="font-semibold">Backend Setup Pending:</strong> Configure Supabase
+          credentials in <code className="rounded bg-black/30 px-1">.env.local</code> and apply
+          migrations to activate live sign-in.
         </div>
       ) : null}
 
       {errorMsg ? (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-[#F5928C]/40 bg-[#B43A34]/20 px-3.5 py-3 text-xs text-[#F5928C]"
+          className="flex items-start gap-2 rounded-xl border border-[#F5928C]/40 bg-[#B43A34]/22 px-3 py-2.5 text-xs text-[#F5B0AA]"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{errorMsg}</span>
         </div>
       ) : null}
 
-      {/* Sign-in mode pill switch */}
-      <div
-        role="tablist"
-        aria-label="Sign-in method"
-        className="grid grid-cols-2 rounded-full border border-[#F4EFE3]/12 bg-[#09171E]/80 p-1"
-      >
-        {(
-          [
-            { id: 'password', label: 'Password', icon: KeyRound },
-            { id: 'magic', label: 'Email Link', icon: Mail },
-          ] as const
-        ).map((item) => {
-          const active = tab === item.id;
-          const Icon = item.icon;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => {
-                setTab(item.id);
-                setErrorMsg(null);
-                setMagicSent(false);
-              }}
-              className={`relative flex min-h-[38px] items-center justify-center gap-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
-                active ? 'text-[#091319]' : 'text-[#C8C2B4] hover:text-[#F4EFE3]'
-              }`}
-              style={{ fontFamily: 'var(--font-ui)' }}
-            >
-              {active ? (
-                <motion.span
-                  layoutId="login-method-pill"
-                  transition={{ duration: 0.24, ease: [0.32, 0.72, 0, 1] }}
-                  className="absolute inset-0 rounded-full bg-gradient-to-br from-[#E2CA90] to-[#C9A96B]"
-                />
-              ) : null}
-              <Icon className="relative z-10 h-3.5 w-3.5" />
-              <span className="relative z-10">{item.label}</span>
-            </button>
-          );
-        })}
-      </div>
+      <SegmentedControl
+        surface="dark"
+        size="md"
+        ariaLabel="Sign-in method"
+        layoutId="login-method-pill"
+        value={tab}
+        onValueChange={(v) => {
+          setTab(v);
+          setErrorMsg(null);
+          setMagicSent(false);
+        }}
+        className="w-full [&_[role=tablist]]:grid [&_[role=tablist]]:w-full [&_[role=tablist]]:grid-cols-2"
+        options={[
+          { value: 'password', label: 'Password', icon: <KeyRound className="h-3.5 w-3.5" /> },
+          { value: 'magic', label: 'Email Link', icon: <Mail className="h-3.5 w-3.5" /> },
+        ]}
+      />
 
       <AnimatePresence mode="wait">
         {tab === 'password' ? (
           <motion.form
             key="pw-form"
-            initial={{ opacity: 0, y: 8 }}
+            initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.2 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.16 }}
             onSubmit={handlePasswordSubmit}
-            className="space-y-4"
+            className="space-y-3.5"
           >
             <div className="space-y-1.5">
-              <Label htmlFor="login-email">Work Email</Label>
+              <Label surface="dark" htmlFor="login-email">Work Email</Label>
               <Input
+                surface="dark"
                 id="login-email"
                 type="email"
                 autoComplete="email"
@@ -164,26 +139,27 @@ export function LoginForm({
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <Label htmlFor="login-password">Password</Label>
+                <Label surface="dark" htmlFor="login-password">Password</Label>
                 <Link
                   href="/forgot-password"
-                  className="inline-flex min-h-[36px] items-center -my-2 px-1 text-xs text-[#C9A96B] hover:text-[#EBE0A0] transition-colors"
+                  className="inline-flex min-h-[32px] items-center -my-1 px-1 text-xs text-[#E6D29F] hover:text-[#F4EFE3] transition-colors"
                 >
                   Forgot password?
                 </Link>
               </div>
               <Input
+                surface="dark"
                 id="login-password"
                 type="password"
                 autoComplete="current-password"
                 required
-                placeholder="••••••••"
+                placeholder="Enter your password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
             </div>
 
-            <Button type="submit" size="lg" className="w-full" disabled={isPending}>
+            <Button type="submit" size="lg" className="w-full mt-1" disabled={isPending}>
               {isPending ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -200,12 +176,12 @@ export function LoginForm({
         ) : magicSent ? (
           <motion.div
             key="magic-sent"
-            initial={{ opacity: 0, y: 8 }}
+            initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            className="rounded-2xl border border-[#6ED3A7]/35 bg-[#26805C]/15 p-5 text-center"
+            className="rounded-2xl border border-[#6ED3A7]/35 bg-[#26805C]/18 p-4 text-center"
           >
             <CheckCircle2 className="mx-auto h-7 w-7 text-[#6ED3A7]" />
-            <h2 className="mt-2.5 text-base font-semibold text-[#F4EFE3]">Check your inbox</h2>
+            <h2 className="mt-2 text-base font-semibold text-[#F4EFE3]">Check your inbox</h2>
             <p className="mt-1 text-xs leading-relaxed text-[#C8C2B4]">
               If an active VEYRA Workspace account matches <strong>{email}</strong>, a one-time
               sign-in link has been sent.
@@ -214,16 +190,17 @@ export function LoginForm({
         ) : (
           <motion.form
             key="magic-form"
-            initial={{ opacity: 0, y: 8 }}
+            initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.2 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.16 }}
             onSubmit={handleMagicSubmit}
-            className="space-y-4"
+            className="space-y-3.5"
           >
             <div className="space-y-1.5">
-              <Label htmlFor="magic-email">Work Email</Label>
+              <Label surface="dark" htmlFor="magic-email">Work Email</Label>
               <Input
+                surface="dark"
                 id="magic-email"
                 type="email"
                 autoComplete="email"
@@ -233,8 +210,8 @@ export function LoginForm({
                 onChange={(e) => setEmail(e.target.value)}
               />
             </div>
-            <p className="text-xs text-[#9AA2A3]">
-              Only active invited accounts receive sign-in links.
+            <p className="text-xs text-[#9EB0B8]">
+              Only active invited accounts receive one-time sign-in links.
             </p>
             <Button type="submit" size="lg" className="w-full" disabled={isPending}>
               {isPending ? (
@@ -253,21 +230,21 @@ export function LoginForm({
         )}
       </AnimatePresence>
 
-      <p className="border-t border-[#F4EFE3]/10 pt-4 text-center text-xs text-[#9AA2A3]">
-        Need access? Request a private invitation from VEYRA’s Workspace Owner.
+      <p className="border-t border-[#F4EFE3]/10 pt-3.5 text-center text-xs text-[#9EB0B8]">
+        Need access? Request a private invitation from the Workspace Owner.
       </p>
 
       {process.env.NEXT_PUBLIC_DEMO_PREVIEW !== 'false' ? (
-        <div className="pt-1">
+        <div>
           <Link
             href="/demo"
-            className="veyra-lg-control flex min-h-[42px] w-full items-center justify-center gap-2 rounded-full px-4 text-xs font-medium text-[#EBE0A0] transition-colors hover:border-[#C9A96B]/55"
+            className="veyra-lg-control-dark flex min-h-[40px] w-full items-center justify-center gap-2 rounded-full px-4 text-xs font-medium text-[#E6D29F] transition-colors hover:border-[#C9A96B]/55"
           >
-            Explore Interactive Demo Preview
+            Explore Interactive Demo
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
-          <p className="mt-1.5 text-center text-[11px] text-[#9AA2A3]">
-            Fictional sample data · Isolated from the live workspace
+          <p className="mt-1.5 text-center text-[11px] text-[#9EB0B8]">
+            Demo · Fictional data · Isolated from the live workspace
           </p>
         </div>
       ) : null}

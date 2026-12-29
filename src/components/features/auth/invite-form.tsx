@@ -55,20 +55,20 @@ export function InviteAcceptForm({
   return (
     <div className="space-y-5">
       <div>
-        <Eyebrow>Private Invitation</Eyebrow>
+        <Eyebrow surface="dark">Private Invitation</Eyebrow>
         <h1
-          className="mt-1.5 text-3xl font-medium text-[#F4EFE3]"
+          className="mt-1 text-3xl font-medium text-[#F4EFE3]"
           style={{ fontFamily: 'var(--font-display)' }}
         >
           Join VEYRA Workspace.
         </h1>
-        <p className="mt-1.5 text-sm text-[#C8C2B4]">
+        <p className="mt-1 text-sm text-[#C8C2B4]">
           Invited as <strong className="text-[#F4EFE3]">{email}</strong>
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Badge tone="gold">{ROLE_LABELS[role as WorkspaceRole] ?? role}</Badge>
+          <Badge tone="dark-gold">{ROLE_LABELS[role as WorkspaceRole] ?? role}</Badge>
           {teamNames.map((t) => (
-            <Badge key={t} tone="info">
+            <Badge key={t} tone="dark-gold" className="border-[#6EC0D8]/35 bg-[#194152]/65 text-[#C7E6EF]">
               {t}
             </Badge>
           ))}
@@ -85,10 +85,11 @@ export function InviteAcceptForm({
         </div>
       ) : null}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-3.5">
         <div className="space-y-1.5">
-          <Label htmlFor="inv-name">Full Name</Label>
+          <Label surface="dark" htmlFor="inv-name">Full Name</Label>
           <Input
+            surface="dark"
             id="inv-name"
             required
             placeholder="Your full name"
@@ -98,8 +99,9 @@ export function InviteAcceptForm({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="inv-title">Role / Focus Title (Optional)</Label>
+          <Label surface="dark" htmlFor="inv-title">Role / Focus Title (Optional)</Label>
           <Input
+            surface="dark"
             id="inv-title"
             placeholder="e.g. Product Lead"
             value={title}
@@ -108,8 +110,9 @@ export function InviteAcceptForm({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="inv-password">Create Password</Label>
+          <Label surface="dark" htmlFor="inv-password">Create Password</Label>
           <Input
+            surface="dark"
             id="inv-password"
             type="password"
             required
@@ -121,8 +124,9 @@ export function InviteAcceptForm({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="inv-confirm">Confirm Password</Label>
+          <Label surface="dark" htmlFor="inv-confirm">Confirm Password</Label>
           <Input
+            surface="dark"
             id="inv-confirm"
             type="password"
             required

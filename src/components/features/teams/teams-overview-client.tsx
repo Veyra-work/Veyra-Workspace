@@ -127,16 +127,20 @@ export function TeamsOverviewClient({
       <PageHeader
         eyebrow="Organisation"
         title="Teams & Departments"
-        description="Explore VEYRA’s departments via the interactive 3D constellation or accessible grid."
+        description={
+          view === 'constellation'
+            ? 'Select a sculpture or department pill below to explore goals and authorised progress.'
+            : 'Department overview showing leads, members, and active goals.'
+        }
         actions={
           <>
-            <div className="inline-flex rounded-full border border-[#F4EFE3]/15 bg-[#09171E]/80 p-1">
+            <div className="inline-flex rounded-full border border-[#0B1D27]/12 bg-[#EAE3D3]/80 p-1">
               <button
                 type="button"
                 onClick={() => setView('constellation')}
                 className={cn(
                   'inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3 text-xs font-medium cursor-pointer',
-                  view === 'constellation' ? 'bg-[#C9A96B] text-[#091319]' : 'text-[#C8C2B4]'
+                  view === 'constellation' ? 'bg-[#143542] text-[#F4EFE3]' : 'text-[#475A63]'
                 )}
               >
                 <Box className="h-3.5 w-3.5" />
@@ -147,7 +151,7 @@ export function TeamsOverviewClient({
                 onClick={() => setView('grid')}
                 className={cn(
                   'inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3 text-xs font-medium cursor-pointer',
-                  view === 'grid' ? 'bg-[#C9A96B] text-[#091319]' : 'text-[#C8C2B4]'
+                  view === 'grid' ? 'bg-[#143542] text-[#F4EFE3]' : 'text-[#475A63]'
                 )}
               >
                 <LayoutGrid className="h-3.5 w-3.5" />
@@ -165,13 +169,13 @@ export function TeamsOverviewClient({
       />
 
       {msg ? (
-        <div role="alert" className="rounded-xl border border-[#F5928C]/40 bg-[#B43A34]/20 px-4 py-2.5 text-xs text-[#F5928C]">
+        <div role="alert" className="rounded-xl border border-[#8E2723]/25 bg-[#FCE8E6] px-4 py-2.5 text-xs text-[#8E2723]">
           {msg}
         </div>
       ) : null}
 
       {showTeamForm ? (
-        <LiquidGlass preset="vessel" className="rounded-[20px] border border-[#C9A96B]/30 p-5">
+        <LiquidGlass preset="vessel" className="rounded-[20px] border border-[#143542]/18 p-5">
           <form onSubmit={handleCreateTeam} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="space-y-1">
               <Label htmlFor="tm-name">Team Name</Label>
@@ -219,8 +223,8 @@ export function TeamsOverviewClient({
       ) : (
         <>
           {view === 'constellation' ? (
-            <LiquidGlass preset="vessel" className="rounded-[24px] border border-[#C9A96B]/22 overflow-hidden">
-              <div className="h-[260px] w-full sm:h-[310px]">
+            <div className="veyra-navy-banner rounded-[22px] overflow-hidden">
+              <div className="h-[250px] w-full sm:h-[290px]">
                 <TeamsConstellationCanvas
                   teams={stats.map((s) => ({
                     slug: s.team.slug,
@@ -238,18 +242,44 @@ export function TeamsOverviewClient({
                 />
               </div>
 
-              {/* Accessible HTML selector bar synced with 3D constellation */}
+              {/* Synchronized clickable HTML department pills directly beneath each sculpture (UI-08 fix!) */}
+              <div className="grid grid-cols-1 gap-2 border-t border-[#F4EFE3]/10 bg-[#08151D]/65 p-3 sm:grid-cols-3">
+                {stats.map((s) => {
+                  const active = activeStat?.team.slug === s.team.slug;
+                  return (
+                    <button
+                      key={s.team.slug}
+                      type="button"
+                      onClick={() => setSelectedSlug(s.team.slug)}
+                      onMouseEnter={() => setHoveredSlug(s.team.slug)}
+                      onMouseLeave={() => setHoveredSlug(null)}
+                      className={cn(
+                        'flex min-h-[42px] items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left transition-all cursor-pointer',
+                        active
+                          ? 'border border-[#C9A96B]/45 bg-[#194152] text-[#F4EFE3]'
+                          : 'border border-transparent bg-[#F4EFE3]/5 text-[#B8C5CA] hover:bg-[#F4EFE3]/10 hover:text-[#F4EFE3]'
+                      )}
+                    >
+                      <span className="truncate text-xs font-semibold">{s.team.name}</span>
+                      <span className="shrink-0 text-[11px] font-medium text-[#E6D29F] tabular-nums">
+                        {s.progressPct}%
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
               {activeStat ? (
-                <div className="flex flex-col gap-3 border-t border-[#F4EFE3]/10 bg-[#09171E]/65 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-col gap-3 border-t border-[#F4EFE3]/10 bg-[#0B1D27] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="text-lg font-semibold text-[#F4EFE3]">{activeStat.team.name}</h2>
-                      <Badge tone="gold">{activeStat.progressPct}% complete</Badge>
+                      <Badge tone="dark-gold">{activeStat.progressPct}% complete</Badge>
                       {activeStat.blockedTasks > 0 ? (
                         <Badge tone="blocked">{activeStat.blockedTasks} blocked</Badge>
                       ) : null}
                     </div>
-                    <p className="mt-0.5 text-xs text-[#C8C2B4]">{activeStat.team.description}</p>
+                    <p className="mt-0.5 text-xs text-[#C8D4D8]">{activeStat.team.description}</p>
                   </div>
                   <Button asChild size="sm">
                     <Link href={`/teams/${activeStat.team.slug}`}>
@@ -258,7 +288,7 @@ export function TeamsOverviewClient({
                   </Button>
                 </div>
               ) : null}
-            </LiquidGlass>
+            </div>
           ) : null}
 
           {/* Always-present accessible non-3D team cards */}
@@ -277,38 +307,38 @@ export function TeamsOverviewClient({
                   specular
                   className={cn(
                     'h-full rounded-[20px] border p-5 transition-all group-hover:-translate-y-0.5',
-                    selectedSlug === s.team.slug ? 'border-[#C9A96B]/45' : 'border-[#F4EFE3]/12'
+                    selectedSlug === s.team.slug ? 'border-[#143542]/28' : 'border-[#0B1D27]/8'
                   )}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <Eyebrow>{s.memberCount} members</Eyebrow>
                       <h3
-                        className="mt-1 text-2xl font-medium text-[#F4EFE3]"
+                        className="mt-1 text-2xl font-medium text-[#0B1D27]"
                         style={{ fontFamily: 'var(--font-display)' }}
                       >
                         {s.team.name}
                       </h3>
                     </div>
-                    <ArrowRight className="h-4 w-4 text-[#C9A96B] transition-transform group-hover:translate-x-1" />
+                    <ArrowRight className="h-4 w-4 text-[#7A5C27] transition-transform group-hover:translate-x-1" />
                   </div>
-                  <p className="mt-2 line-clamp-2 text-xs text-[#C8C2B4]">{s.team.description}</p>
-                  <p className="mt-3 text-[11px] text-[#9AA2A3]">
+                  <p className="mt-2 line-clamp-2 text-xs text-[#475A63]">{s.team.description}</p>
+                  <p className="mt-3 text-[11px] text-[#54666E]">
                     Head:{' '}
-                    <span className="text-[#F4EFE3]">
+                    <span className="text-[#0B1D27]">
                       {s.headNames.length > 0 ? s.headNames.join(', ') : 'Unassigned'}
                     </span>
                   </p>
                   <div className="mt-3">
-                    <div className="flex justify-between text-[11px] text-[#C8C2B4] tabular-nums">
+                    <div className="flex justify-between text-[11px] text-[#475A63] tabular-nums">
                       <span>
                         {s.doneTasks}/{s.totalTasks} tasks done
                       </span>
                       <span>{s.progressPct}%</span>
                     </div>
-                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#F4EFE3]/10">
+                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#0B1D27]/8">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-[#9F834E] to-[#EBE0A0]"
+                        className="h-full rounded-full bg-gradient-to-r from-[#143542] to-[#3A6674]"
                         style={{ width: `${s.progressPct}%` }}
                       />
                     </div>
@@ -324,9 +354,9 @@ export function TeamsOverviewClient({
       <section id="announcements" className="space-y-4 pt-2">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Megaphone className="h-5 w-5 text-[#C9A96B]" />
+            <Megaphone className="h-5 w-5 text-[#7A5C27]" />
             <h2
-              className="text-2xl font-medium text-[#F4EFE3]"
+              className="text-2xl font-medium text-[#0B1D27]"
               style={{ fontFamily: 'var(--font-display)' }}
             >
               Announcements
@@ -341,7 +371,7 @@ export function TeamsOverviewClient({
         </div>
 
         {showAnnForm ? (
-          <LiquidGlass preset="vessel" className="rounded-[20px] border border-[#C9A96B]/30 p-5">
+          <LiquidGlass preset="vessel" className="rounded-[20px] border border-[#143542]/18 p-5">
             <form onSubmit={handlePublishAnnouncement} className="space-y-3">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
@@ -380,7 +410,7 @@ export function TeamsOverviewClient({
                 <Textarea id="ann-body" required rows={3} value={annBody} onChange={(e) => setAnnBody(e.target.value)} />
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="inline-flex items-center gap-2 text-xs text-[#EBE0A0] cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-xs text-[#7A5C27] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={annPinned}
@@ -411,7 +441,7 @@ export function TeamsOverviewClient({
         ) : (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {announcements.map((ann) => (
-              <LiquidGlass key={ann.id} preset="vessel" className="rounded-[18px] border border-[#F4EFE3]/12 p-5">
+              <LiquidGlass key={ann.id} preset="vessel" className="rounded-[18px] border border-[#0B1D27]/8 p-5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     {ann.is_pinned ? (
@@ -432,15 +462,15 @@ export function TeamsOverviewClient({
                           router.refresh();
                         })
                       }
-                      className="text-xs text-[#9AA2A3] hover:text-[#EBE0A0] cursor-pointer"
+                      className="text-xs text-[#54666E] hover:text-[#7A5C27] cursor-pointer"
                     >
                       {ann.is_pinned ? 'Unpin' : 'Pin'}
                     </button>
                   ) : null}
                 </div>
-                <h3 className="mt-2 text-lg font-semibold text-[#F4EFE3]">{ann.title}</h3>
-                <p className="mt-1.5 whitespace-pre-wrap text-sm text-[#C8C2B4]">{ann.body}</p>
-                <p className="mt-3 text-[11px] text-[#9AA2A3]">
+                <h3 className="mt-2 text-lg font-semibold text-[#0B1D27]">{ann.title}</h3>
+                <p className="mt-1.5 whitespace-pre-wrap text-sm text-[#475A63]">{ann.body}</p>
+                <p className="mt-3 text-[11px] text-[#54666E]">
                   Posted by {ann.author_name} · {formatZonedDateTime(ann.published_at, timezone)}
                 </p>
               </LiquidGlass>
