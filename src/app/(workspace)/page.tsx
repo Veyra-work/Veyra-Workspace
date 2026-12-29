@@ -95,7 +95,7 @@ export default async function HomeDashboardPage() {
       <section className="veyra-navy-banner relative overflow-hidden rounded-[20px]">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 hidden w-[36%] opacity-90 sm:block"
+          className="pointer-events-none absolute inset-y-0 right-[280px] hidden w-[260px] opacity-95 xl:block"
         >
           <DashboardPulseCanvas
             completionRatio={completionRatio}

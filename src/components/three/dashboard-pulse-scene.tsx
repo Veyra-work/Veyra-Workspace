@@ -77,7 +77,7 @@ function PulseAssembly({
   });
 
   return (
-    <group ref={groupRef} position={[0.4, 0, 0]} scale={1.08}>
+    <group ref={groupRef} position={[0, 0, 0]} scale={1.06}>
       <mesh geometry={waveRibbonGeo} material={mats.gold} position={[-0.9, 0, -0.4]} />
       <mesh geometry={outerHaloGeo} material={mats.sapphireGlass} rotation={[-0.2, 0.3, 0]} />
       <mesh geometry={baseRingGeo} material={mats.sapphireGlass} rotation={[0.25, -0.15, 0]} />

@@ -1,29 +1,26 @@
 # VEYRA Workspace — Project Status (`PROJECT_STATUS.md`)
 
 **Last Updated:** 2026-12-29 (IST)  
-**Active Stage:** **Phase 1.1 Merged to `main` & Tagged `v0.2.0-security-hardened` — Paused Before Phase 2**  
-**Branch:** `main` (merged from `feat/phase-1-security-hardening`; pushed to private `Veyra-work/Veyra-Workspace`)  
-**Rollback Baseline:** tag `v0.1.0-handover-baseline` (`5cc940345127df53e4b53cc37a5e1cfa2dcbc81f`)  
-**Current Checkpoint Tag:** `v0.2.0-security-hardened`  
-**Infrastructure Policy (`DECISIONS.md` `PD-01` & `PD-02`):** **Supabase Cloud + Vercel + GitHub only** (zero Docker, WSL2, or local PostgreSQL installs). **In-app notifications initially** (`APP_EMAIL_MODE=test`, `EMAIL_ALLOWLIST=` empty).  
+**Active Stage:** **Phase 2 Complete (`CP1`–`CP7`) — Paused at Visual Approval Gate (Not Merged into `main`)**  
+**Branch:** `feat/phase-2-liquid-command-room` *(branched from `v0.2.0-security-hardened` / `eae8437`)*  
+**Rollback Tags:** `v0.1.0-handover-baseline` (`5cc9403`) · `v0.2.0-security-hardened` (`eae8437`)  
+**Local Preview URL:** `http://127.0.0.1:3000` (fresh Phase 2 build running locally)  
+**Review Package:** `VEYRA_PHASE_2_LIQUID_COMMAND_ROOM_REVIEW.zip`  
+**Infrastructure Policy (`DECISIONS.md` `PD-01` & `PD-02`):** **Supabase Cloud + Vercel + GitHub only** (zero Docker, WSL2, or local PostgreSQL installs). **In-app notifications initially**.  
 **Live Public Prototype:** `https://veyra-prototype-sigma.vercel.app/` (untouched)  
-**Supabase Staging Connected?** **Yes** (`https://iikxkqtjupjmdvlypozy.supabase.co`, `ap-south-1`, migrations `0001`–`0005` + `seed.sql` applied, `disable_signup: true`, private `workspace-attachments` bucket)  
-**Vercel Staging Verified?** **Manually confirmed by owner** (dedicated VEYRA Vercel project targeting exclusively `iikxkqtjupjmdvlypozy`; personal Vercel CLI session untouched)  
-**Production Emails Enabled?** **No**
+**Vercel Redeployed Yet?** **No** (awaiting owner visual sign-off before merging `feat/phase-2-liquid-command-room` into `main`)
 
 ---
 
 ## Status Summary
 
-- ✅ **Phase 0 Complete:** Clean handover baseline committed, tagged (`v0.1.0-handover-baseline`), and pushed to private `Veyra-work/Veyra-Workspace`.
-- ✅ **Phase 1 Code/SQL Hardening Complete (`42/42` tests):** All 25 findings addressed in code/SQL (`TD-08` daily cron intentionally deferred to Phase 5), `typecheck` (`0`), `lint` (`0`), `build` (`0`, `27` routes), `7/7` smoke test checks passed.
-- ✅ **Phase 1.1 Live Supabase Cloud Staging Verification & Merge Complete:**
-  - `tests/integration/live-rls-verify.mjs`: **`36/36` passed, `0` failed**
-  - Migration `0005` strict isolation & `INSERT ... RETURNING` check: **`11/11` passed, `0` failed**
-  - Fresh `npm run build` after `0005`: **exit `0`** (`27` routes)
-  - Owner manually verified dedicated VEYRA Vercel project targets `iikxkqtjupjmdvlypozy` only.
-  - Merged `feat/phase-1-security-hardening` into `main` and pushed tag **`v0.2.0-security-hardened`** (preserving `v0.1.0-handover-baseline`).
-- ⏸ **Paused Before Phase 2:** Share the dedicated VEYRA Vercel deployment URL (if HTTP smoke verification is desired from this workstation) and approve starting **Phase 2**.
+- ✅ **Phase 0 & Phase 1 / 1.1 Complete:** Merged into `main` & tagged `v0.2.0-security-hardened` (`42/42` unit, `36/36` live staging, `11/11` `0005` isolation).
+- ✅ **Phase 2 Complete (`CP1`–`CP7` on `feat/phase-2-liquid-command-room`):**
+  - **VEYRA — The Liquid Command Room:** Warm Cream `#F4EFE3` workspace, Deep Navy `#0B1D27` sidebar (`236px`/`72px`), Champagne Gold `#C9A96B` CTAs, WCAG-verified Bronze Gold `#7A5C27` text (`5.40:1`), Deep/Soft Teal states, selective 6-layer Liquid Glass (`<=22px` blur), wired Radix `Dialog` + `SegmentedControl` (`0` new deps).
+  - **3D Scenes Refined:** Luminous sapphire/gold PBR, tapered S1 V-ribbons + `gsap.context()` cleanup + `1280×720` zero-scroll fit, compact S2 Navy anchor, S3 shared material pool (`4× → 1×`) + clickable HTML department pills + dynamic Grid subtitle.
+  - **All `UI-01`–`UI-21` resolved** (`PHASE_2_CLOSURE_REPORT.md`): 4-col Kanban zero clipping at `1280`/`1440` + midpoint reorder, true 7-col Month Content Calendar + `TD-17` IST dates, zero literal `\n` in Weekly Updates + `?week=` picker, clean Credits & timezone `<Select>`.
+  - **Verification:** `typecheck` `0`, `lint` `0`, **`42/42` unit tests**, **`36/36` live staging**, **`11/11` `0005` meeting isolation**, `next build` `0` (`1.3s`), **`0px` overflow across 10 viewports**, **`0` console errors**.
+- ⏸ **Paused at Final Visual Approval Gate:** Do **not** merge into `main` or deploy until owner approves.
 
 ## Key Documents
 - `DECISIONS.md` (`PD-01` Cloud-Only Infrastructure, `PD-02` In-App Notifications Initially)

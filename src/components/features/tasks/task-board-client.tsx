@@ -91,9 +91,9 @@ function KanbanCardBody({
           'scale-[1.025] rotate-[1.2deg] shadow-[0_22px_44px_-14px_rgba(11,29,39,0.28)] ring-2 ring-[#C9A96B]/60'
       )}
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[11px] font-medium text-[#54666E]">{task.task_code}</span>
-        <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        <span className="shrink-0 whitespace-nowrap font-mono text-[11px] font-medium text-[#54666E]">{task.task_code}</span>
+        <div className="flex shrink-0 items-center gap-1">
           {task.is_blocked ? (
             <Badge tone="blocked" className="px-2 py-0 text-[10px]">
               <AlertTriangle className="h-2.5 w-2.5" />
@@ -114,7 +114,7 @@ function KanbanCardBody({
         </p>
       ) : null}
 
-      <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#0B1D27]/6 pt-2.5 text-[11px] text-[#54666E]">
+      <div className="mt-3 space-y-2 border-t border-[#0B1D27]/6 pt-2.5 text-[11px] text-[#54666E]">
         <span className="flex min-w-0 items-center gap-1.5">
           <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#DCEBE7] text-[9px] font-bold text-[#143542]">
             {getInitials(task.owner_name ?? 'UN')}
@@ -123,23 +123,25 @@ function KanbanCardBody({
             {task.owner_name ?? 'Unassigned'}
           </span>
         </span>
-        <div className="flex shrink-0 items-center gap-2 whitespace-nowrap tabular-nums">
-          {task.comment_count > 0 ? (
-            <span className="inline-flex items-center gap-1">
-              <MessageSquare className="h-3 w-3" />
-              {task.comment_count}
-            </span>
-          ) : null}
-          {task.attachment_count > 0 ? (
-            <span className="inline-flex items-center gap-1">
-              <Paperclip className="h-3 w-3" />
-              {task.attachment_count}
-            </span>
-          ) : null}
+        <div className="flex items-center justify-between gap-2 tabular-nums">
+          <span className="flex items-center gap-2.5">
+            {task.comment_count > 0 ? (
+              <span className="inline-flex items-center gap-1">
+                <MessageSquare className="h-3 w-3" />
+                {task.comment_count}
+              </span>
+            ) : null}
+            {task.attachment_count > 0 ? (
+              <span className="inline-flex items-center gap-1">
+                <Paperclip className="h-3 w-3" />
+                {task.attachment_count}
+              </span>
+            ) : null}
+          </span>
           {task.due_date ? (
             <span
               className={cn(
-                'inline-flex items-center gap-1 font-medium',
+                'inline-flex items-center gap-1 whitespace-nowrap font-medium',
                 overdue ? 'text-[#8E2723]' : 'text-[#143542]'
               )}
             >

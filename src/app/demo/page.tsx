@@ -43,7 +43,7 @@ export default function DemoHomePage() {
       <section className="veyra-navy-banner relative overflow-hidden rounded-[20px]">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 hidden w-[36%] opacity-90 sm:block"
+          className="pointer-events-none absolute inset-y-0 right-[215px] hidden w-[300px] opacity-95 lg:block"
         >
           <DashboardPulseCanvas completionRatio={ratio} hasBlocked={blocked > 0} />
         </div>

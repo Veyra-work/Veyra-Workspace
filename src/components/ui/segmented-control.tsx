@@ -79,7 +79,7 @@ export function SegmentedControl<T extends string>({
                   className={cn(
                     'absolute inset-0 rounded-full',
                     isDark
-                      ? 'veyra-cta-gold'
+                      ? 'bg-gradient-to-br from-[#E6D29F] via-[#C9A96B] to-[#B6924F] shadow-[inset_0_1px_0_rgba(255,253,245,0.78),0_4px_14px_-6px_rgba(201,169,107,0.55)]'
                       : 'border border-[#0B1D27]/8 bg-[#FCF9F2] shadow-[0_2px_8px_-2px_rgba(11,29,39,0.16),inset_0_1px_0_rgba(255,253,248,0.95)]'
                   )}
                 />

@@ -39,9 +39,9 @@ function DemoCard({ task, dragging = false }: { task: DemoTask; dragging?: boole
         dragging && 'scale-[1.025] rotate-[1.2deg] shadow-[0_22px_44px_-14px_rgba(11,29,39,0.28)] ring-2 ring-[#C9A96B]/60'
       )}
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[11px] font-medium text-[#54666E]">{task.code}</span>
-        <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        <span className="shrink-0 whitespace-nowrap font-mono text-[11px] font-medium text-[#54666E]">{task.code}</span>
+        <div className="flex shrink-0 items-center gap-1">
           {task.isBlocked ? (
             <Badge tone="blocked" className="px-2 py-0 text-[10px]">
               <AlertTriangle className="h-2.5 w-2.5" /> Blocked
@@ -64,27 +64,29 @@ function DemoCard({ task, dragging = false }: { task: DemoTask; dragging?: boole
         </p>
       ) : null}
 
-      <div className="mt-3 flex items-center justify-between gap-2 pt-2.5 border-t border-[#0B1D27]/6 text-[11px] text-[#54666E]">
+      <div className="mt-3 space-y-2 border-t border-[#0B1D27]/6 pt-2.5 text-[11px] text-[#54666E]">
         <span className="flex min-w-0 items-center gap-1.5">
           <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#DCEBE7] text-[9px] font-bold text-[#143542]">
             {getInitials(task.ownerLabel)}
           </span>
           <span className="truncate font-medium text-[#475A63]">{task.ownerLabel}</span>
         </span>
-        <span className="flex shrink-0 items-center gap-2.5 whitespace-nowrap tabular-nums">
-          <span className="inline-flex items-center gap-1" title="Comments">
-            <MessageSquare className="h-3 w-3" />
-            {task.commentsCount}
+        <div className="flex items-center justify-between gap-2 tabular-nums">
+          <span className="flex items-center gap-2.5">
+            <span className="inline-flex items-center gap-1" title="Comments">
+              <MessageSquare className="h-3 w-3" />
+              {task.commentsCount}
+            </span>
+            <span className="inline-flex items-center gap-1" title="Attachments">
+              <Paperclip className="h-3 w-3" />
+              {task.attachmentsCount}
+            </span>
           </span>
-          <span className="inline-flex items-center gap-1" title="Attachments">
-            <Paperclip className="h-3 w-3" />
-            {task.attachmentsCount}
-          </span>
-          <span className="inline-flex items-center gap-1 font-medium text-[#143542]">
+          <span className="inline-flex items-center gap-1 whitespace-nowrap font-medium text-[#143542]">
             <Calendar className="h-3 w-3" />
             {formatShortDate(task.dueDate)}
           </span>
-        </span>
+        </div>
       </div>
     </div>
   );
