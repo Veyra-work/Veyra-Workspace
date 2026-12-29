@@ -1,12 +1,30 @@
 @import "tailwindcss";
 
 /* ==============================================================================
- * VEYRA Workspace — Design System Tokens & Optical Liquid Glass Engine
- * Brand rule: Always VEYRA, never EYRA.
+ * VEYRA Workspace — Phase 2: The Liquid Command Room
+ * Route-bound polarity:
+ *   - Warm Cream (#F4EFE3) workspace + Deep Navy (#0B1D27) sidebar
+ *   - Dark Cinematic Nocturne (#071015 / #0B1D27) for authentication routes only
+ * All small gold text on cream uses WCAG AA+ Bronze Gold (#7A5C27, 5.40:1).
  * ============================================================================== */
 
 @theme inline {
-  /* Brand & Foundation Surfaces */
+  /* Core VEYRA Brand Tokens */
+  --color-veyra-navy: #0b1d27;
+  --color-veyra-navy-lift: #122b39;
+  --color-veyra-cream: #f4efe3;
+  --color-veyra-cream-deep: #eae3d3;
+  --color-veyra-ivory: #fcf9f2;
+  --color-veyra-gold: #c9a96b;
+  --color-veyra-gold-light: #e6d29f;
+  --color-veyra-gold-deep: #7a5c27;
+  --color-veyra-teal: #143542;
+  --color-veyra-teal-soft: #dcebe7;
+  --color-veyra-teal-mid: #3a6674;
+  --color-veyra-ink-muted: #475a63;
+  --color-veyra-ink-subtle: #54666e;
+
+  /* Nocturne Auth Tokens */
   --color-sapphire-ink: #071015;
   --color-ink-obsidian: #0e1a20;
   --color-midnight-navy: #102a36;
@@ -14,44 +32,40 @@
   --color-teal-lift: #194152;
   --color-teal-rim: #3e839b;
   --color-optical-cyan: #6ec0d8;
-
-  /* Champagne Gold Accents */
   --color-champagne-gold: #c9a96b;
   --color-gold-light: #ebe0a0;
   --color-gold-muted: #9f834e;
-
-  /* Warm Ivory Foregrounds */
   --color-warm-ivory: #f4efe3;
   --color-ivory-muted: #c8c2b4;
   --color-ivory-subtle: #9aa2a3;
 
-  /* Semantic Status Tokens (accessible on navy/teal) */
-  --color-status-success: #6ed3a7;
-  --color-status-info: #7cc9e6;
-  --color-status-warning: #f2c97d;
-  --color-status-overdue: #f5928c;
-  --color-status-blocked: #ffac6b;
+  /* Accessible Semantic Status Tokens (Light Cream Workspace) */
+  --color-status-success: #165e44;
+  --color-status-info: #143542;
+  --color-status-warning: #7a520b;
+  --color-status-overdue: #8e2723;
+  --color-status-blocked: #9a3b12;
 
-  /* shadcn/ui Bridge Tokens */
-  --color-background: #071015;
-  --color-foreground: #f4efe3;
-  --color-card: #133443;
-  --color-card-foreground: #f4efe3;
-  --color-popover: #102a36;
-  --color-popover-foreground: #f4efe3;
+  /* shadcn/ui Bridge Tokens (Warm Command Room Default) */
+  --color-background: #f4efe3;
+  --color-foreground: #0b1d27;
+  --color-card: #fcf9f2;
+  --color-card-foreground: #0b1d27;
+  --color-popover: #fcf9f2;
+  --color-popover-foreground: #0b1d27;
   --color-primary: #c9a96b;
-  --color-primary-foreground: #091319;
-  --color-secondary: #194152;
-  --color-secondary-foreground: #f4efe3;
-  --color-muted: #0d222c;
-  --color-muted-foreground: #c8c2b4;
-  --color-accent: #194152;
-  --color-accent-foreground: #f4efe3;
-  --color-destructive: #f5928c;
-  --color-destructive-foreground: #091319;
-  --color-border: rgba(244, 239, 227, 0.14);
-  --color-input: rgba(244, 239, 227, 0.16);
-  --color-ring: rgba(201, 169, 107, 0.6);
+  --color-primary-foreground: #0b1d27;
+  --color-secondary: #dcebe7;
+  --color-secondary-foreground: #143542;
+  --color-muted: #eae3d3;
+  --color-muted-foreground: #475a63;
+  --color-accent: #dcebe7;
+  --color-accent-foreground: #143542;
+  --color-destructive: #8e2723;
+  --color-destructive-foreground: #fcf9f2;
+  --color-border: rgba(11, 29, 39, 0.1);
+  --color-input: rgba(11, 29, 39, 0.16);
+  --color-ring: rgba(20, 53, 66, 0.42);
 
   /* Typography */
   --font-display: var(--font-cormorant), "Cormorant Garamond", Georgia, serif;
@@ -65,91 +79,101 @@
   --ease-convergence: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-liquid: cubic-bezier(0.32, 0.72, 0, 1);
 
-  /* Radii */
+  /* Radii Hierarchy */
   --radius-sm: 0.5rem;
   --radius-md: 0.625rem;
   --radius-lg: 0.875rem;
-  --radius-xl: 1.25rem;
-  --radius-2xl: 1.625rem;
+  --radius-xl: 1.125rem;
+  --radius-2xl: 1.5rem;
 }
 
 :root {
-  color-scheme: dark;
-  background-color: #071015;
-  color: #f4efe3;
+  color-scheme: light;
+  background-color: #f4efe3;
+  color: #0b1d27;
   --ease-architectural: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-convergence: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-liquid: cubic-bezier(0.32, 0.72, 0, 1);
+  --veyra-line: rgba(11, 29, 39, 0.09);
+  --veyra-line-strong: rgba(11, 29, 39, 0.16);
 }
 
 html {
   scroll-behavior: smooth;
   overflow-x: clip;
-  background-color: #071015;
+  background-color: #f4efe3;
 }
 
 body {
   min-height: 100svh;
   overflow-x: clip;
-  background-color: #071015;
+  background-color: #f4efe3;
   background-image:
-    radial-gradient(65% 50% at 12% 8%, rgba(19, 52, 67, 0.52) 0%, rgba(7, 16, 21, 0) 68%),
-    radial-gradient(50% 45% at 88% 12%, rgba(16, 42, 54, 0.58) 0%, rgba(7, 16, 21, 0) 72%),
-    radial-gradient(45% 40% at 75% 92%, rgba(201, 169, 107, 0.06) 0%, rgba(7, 16, 21, 0) 70%);
+    radial-gradient(58% 45% at 100% 0%, rgba(220, 235, 231, 0.52) 0%, rgba(244, 239, 227, 0) 68%),
+    radial-gradient(48% 40% at 14% 100%, rgba(201, 169, 107, 0.08) 0%, rgba(244, 239, 227, 0) 70%);
   background-attachment: fixed;
-  color: #f4efe3;
+  color: #0b1d27;
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Global accessible focus ring */
+/* Global accessible focus ring (polarity aware) */
 :focus-visible {
-  outline: 2px solid #c9a96b;
+  outline: 2px solid #143542;
   outline-offset: 2px;
 }
 
-/* Subtle champagne scrollbar */
+.veyra-nocturne :focus-visible,
+.veyra-lg-sidebar :focus-visible {
+  outline-color: #c9a96b;
+}
+
+/* Refined scrollbars on cream canvas */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: rgba(7, 16, 21, 0.65);
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(201, 169, 107, 0.36);
+  background: rgba(11, 29, 39, 0.18);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(201, 169, 107, 0.62);
+  background: rgba(20, 53, 66, 0.36);
+}
+
+.veyra-nocturne ::-webkit-scrollbar-thumb {
+  background: rgba(201, 169, 107, 0.36);
 }
 
 .tabular-nums {
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 /* ------------------------------------------------------------------------------
- * Brushed Champagne Gold Primary CTA
+ * Brushed Champagne Gold Primary CTA (7.69:1 AAA navy ink on gold)
  * ------------------------------------------------------------------------------ */
 .veyra-cta-gold {
   position: relative;
   overflow: hidden;
-  color: #091319;
+  color: #0b1d27;
   font-family: var(--font-ui);
   font-weight: 600;
-  background: linear-gradient(160deg, #e2ca90 0%, #c9a96b 54%, #b59250 100%);
+  background: linear-gradient(160deg, #e6d29f 0%, #c9a96b 55%, #b6924f 100%);
   box-shadow:
-    inset 0 1px rgba(255, 252, 238, 0.68),
-    inset 0 -1px rgba(105, 76, 26, 0.34),
-    0 12px 30px -12px rgba(201, 169, 107, 0.45);
+    inset 0 1px 0 rgba(255, 253, 245, 0.78),
+    inset 0 -1px 0 rgba(105, 76, 26, 0.28),
+    0 8px 22px -8px rgba(122, 92, 39, 0.42);
   transition:
-    filter 200ms var(--ease-architectural),
-    box-shadow 260ms var(--ease-architectural),
-    transform 120ms var(--ease-architectural);
+    filter 180ms var(--ease-architectural),
+    box-shadow 240ms var(--ease-architectural),
+    transform 110ms var(--ease-architectural);
 }
 
 .veyra-cta-gold::after {
@@ -157,17 +181,18 @@ body {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(112deg, transparent 20%, rgba(255, 252, 236, 0.62) 48%, transparent 76%);
+  background: linear-gradient(112deg, transparent 22%, rgba(255, 253, 244, 0.58) 50%, transparent 78%);
   transform: translateX(-125%);
-  transition: transform 640ms var(--ease-convergence);
+  transition: transform 540ms var(--ease-convergence);
 }
 
 .veyra-cta-gold:hover:not(:disabled) {
-  filter: brightness(1.06);
+  filter: brightness(1.04);
+  transform: translateY(-1px);
   box-shadow:
-    inset 0 1px rgba(255, 253, 242, 0.85),
-    inset 0 -1px rgba(105, 76, 26, 0.35),
-    0 16px 38px -12px rgba(201, 169, 107, 0.56);
+    inset 0 1px 0 rgba(255, 253, 248, 0.9),
+    inset 0 -1px 0 rgba(105, 76, 26, 0.3),
+    0 12px 26px -10px rgba(122, 92, 39, 0.5);
 }
 
 .veyra-cta-gold:hover:not(:disabled)::after {
@@ -175,20 +200,63 @@ body {
 }
 
 .veyra-cta-gold:active:not(:disabled) {
-  transform: scale(0.972);
+  transform: scale(0.975);
 }
 
 /* ------------------------------------------------------------------------------
- * Layered Optical Liquid Glass System
+ * Architectural Surface Helpers (Shadow + Tone > Nested Wireframe Borders)
+ * ------------------------------------------------------------------------------ */
+.veyra-card {
+  background-color: #fcf9f2;
+  border: 1px solid rgba(11, 29, 39, 0.06);
+  box-shadow:
+    0 1px 2px rgba(11, 29, 39, 0.04),
+    0 8px 24px -14px rgba(11, 29, 39, 0.1);
+}
+
+.veyra-card-interactive {
+  background-color: #fcf9f2;
+  border: 1px solid rgba(11, 29, 39, 0.06);
+  box-shadow:
+    0 1px 2px rgba(11, 29, 39, 0.04),
+    0 6px 18px -12px rgba(11, 29, 39, 0.1);
+  transition:
+    transform 180ms var(--ease-architectural),
+    box-shadow 220ms var(--ease-architectural),
+    border-color 200ms var(--ease-architectural);
+}
+
+.veyra-card-interactive:hover {
+  transform: translateY(-1px);
+  border-color: rgba(20, 53, 66, 0.14);
+  box-shadow:
+    0 2px 6px rgba(11, 29, 39, 0.05),
+    0 14px 28px -14px rgba(11, 29, 39, 0.15);
+}
+
+.veyra-lane {
+  background-color: #eae3d3;
+  border: 1px solid rgba(11, 29, 39, 0.04);
+}
+
+.veyra-navy-banner {
+  background: linear-gradient(125deg, #0b1d27 0%, #112c38 58%, #143542 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 252, 238, 0.14),
+    0 16px 38px -20px rgba(11, 29, 39, 0.45);
+}
+
+/* ------------------------------------------------------------------------------
+ * Selective Optical Liquid Glass System (<= 22px blur cap)
  * ------------------------------------------------------------------------------ */
 .veyra-glass-shell {
   position: relative;
   isolation: isolate;
   overflow: hidden;
   transition:
-    background-color 280ms var(--ease-liquid),
-    border-color 240ms var(--ease-architectural),
-    box-shadow 280ms var(--ease-architectural);
+    background-color 240ms var(--ease-liquid),
+    border-color 200ms var(--ease-architectural),
+    box-shadow 240ms var(--ease-architectural);
 }
 
 .veyra-lg-refract-backdrop {
@@ -196,8 +264,8 @@ body {
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  -webkit-backdrop-filter: url(#veyra-glass-refract) blur(16px) saturate(145%);
-  backdrop-filter: url(#veyra-glass-refract) blur(16px) saturate(145%);
+  -webkit-backdrop-filter: url(#veyra-glass-refract) blur(14px) saturate(140%);
+  backdrop-filter: url(#veyra-glass-refract) blur(14px) saturate(140%);
 }
 
 .veyra-lg-prism-rim {
@@ -210,11 +278,11 @@ body {
   opacity: 0.9;
   background: linear-gradient(
     138deg,
-    rgba(255, 252, 238, 0.36) 0%,
-    rgba(235, 224, 160, 0.14) 24%,
-    rgba(62, 131, 155, 0.16) 56%,
-    rgba(110, 192, 216, 0.28) 82%,
-    rgba(201, 169, 107, 0.24) 100%
+    rgba(255, 253, 248, 0.85) 0%,
+    rgba(201, 169, 107, 0.28) 30%,
+    rgba(20, 53, 66, 0.12) 60%,
+    rgba(62, 131, 155, 0.22) 84%,
+    rgba(255, 253, 248, 0.55) 100%
   );
   -webkit-mask-image: linear-gradient(#fff 0 0), linear-gradient(#fff 0 0);
   -webkit-mask-clip: content-box, border-box;
@@ -226,19 +294,40 @@ body {
   mask-composite: exclude;
 }
 
+.veyra-glass-dark-rim > .veyra-lg-prism-rim {
+  background: linear-gradient(
+    138deg,
+    rgba(255, 252, 238, 0.34) 0%,
+    rgba(235, 224, 160, 0.14) 26%,
+    rgba(62, 131, 155, 0.16) 56%,
+    rgba(110, 192, 216, 0.28) 82%,
+    rgba(201, 169, 107, 0.24) 100%
+  );
+}
+
 .veyra-lg-top-lip {
   position: absolute;
   top: 0;
-  left: 10%;
-  right: 10%;
+  left: 8%;
+  right: 8%;
   height: 1px;
   z-index: 2;
   pointer-events: none;
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(255, 253, 245, 0.56) 35%,
-    rgba(235, 224, 160, 0.42) 65%,
+    rgba(255, 253, 248, 0.92) 35%,
+    rgba(230, 210, 159, 0.55) 65%,
+    transparent 100%
+  );
+}
+
+.veyra-glass-dark-rim > .veyra-lg-top-lip {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 253, 245, 0.52) 35%,
+    rgba(235, 224, 160, 0.38) 65%,
     transparent 100%
   );
 }
@@ -251,63 +340,90 @@ body {
   pointer-events: none;
   opacity: var(--spec-op, 0);
   background: radial-gradient(
+    200px circle at var(--mx, 50%) var(--my, 0%),
+    rgba(255, 253, 248, 0.42),
+    rgba(201, 169, 107, 0.08) 42%,
+    transparent 72%
+  );
+  transition: opacity 200ms var(--ease-architectural);
+}
+
+.veyra-glass-dark-rim > .veyra-glass-specular {
+  background: radial-gradient(
     220px circle at var(--mx, 50%) var(--my, 0%),
-    rgba(235, 224, 160, 0.15),
+    rgba(235, 224, 160, 0.14),
     rgba(110, 192, 216, 0.06) 38%,
     transparent 70%
   );
-  transition: opacity 220ms var(--ease-architectural);
 }
 
-/* Presets */
-.veyra-lg-sidebar {
-  background: linear-gradient(168deg, rgba(16, 42, 54, 0.94), rgba(9, 27, 35, 0.97));
-  -webkit-backdrop-filter: blur(28px) saturate(145%);
-  backdrop-filter: blur(28px) saturate(145%);
-  border-right: 1px solid rgba(62, 131, 155, 0.24);
-  box-shadow:
-    inset -1px 0 rgba(255, 253, 245, 0.06),
-    12px 0 40px -24px rgba(0, 5, 9, 0.8);
-}
-
+/* Light Ivory Glass Presets (Workspace Default) */
 .veyra-lg-nav {
-  background: linear-gradient(168deg, rgba(13, 34, 44, 0.9), rgba(8, 21, 28, 0.93));
-  -webkit-backdrop-filter: blur(30px) saturate(155%);
-  backdrop-filter: blur(30px) saturate(155%);
+  background: linear-gradient(160deg, rgba(252, 249, 242, 0.86), rgba(244, 239, 227, 0.78));
+  -webkit-backdrop-filter: blur(20px) saturate(145%);
+  backdrop-filter: blur(20px) saturate(145%);
   box-shadow:
-    inset 0 1px rgba(255, 253, 245, 0.22),
-    inset 0 -1px rgba(114, 198, 222, 0.18),
-    0 18px 46px -22px rgba(0, 5, 9, 0.85);
-}
-
-.veyra-lg-vessel {
-  background: linear-gradient(162deg, rgba(19, 52, 67, 0.72), rgba(11, 31, 41, 0.84));
-  -webkit-backdrop-filter: blur(18px) saturate(128%);
-  backdrop-filter: blur(18px) saturate(128%);
-  box-shadow:
-    inset 0 1px rgba(255, 253, 245, 0.16),
-    inset 0 -1px rgba(62, 131, 155, 0.14),
-    0 22px 58px -26px rgba(2, 7, 11, 0.78);
+    inset 0 1px 0 rgba(255, 253, 248, 0.9),
+    inset 0 -1px 0 rgba(11, 29, 39, 0.08),
+    0 8px 26px -16px rgba(11, 29, 39, 0.16);
 }
 
 .veyra-lg-control {
+  background: linear-gradient(160deg, rgba(252, 249, 242, 0.82), rgba(244, 239, 227, 0.68));
+  -webkit-backdrop-filter: blur(14px) saturate(138%);
+  backdrop-filter: blur(14px) saturate(138%);
+  border: 1px solid rgba(11, 29, 39, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 253, 248, 0.88),
+    inset 0 -1px 0 rgba(11, 29, 39, 0.06),
+    0 6px 18px -10px rgba(11, 29, 39, 0.14);
+}
+
+.veyra-lg-vessel {
+  background: linear-gradient(160deg, rgba(252, 249, 242, 0.92), rgba(244, 239, 227, 0.82));
+  -webkit-backdrop-filter: blur(16px) saturate(132%);
+  backdrop-filter: blur(16px) saturate(132%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 253, 248, 0.9),
+    0 10px 28px -16px rgba(11, 29, 39, 0.16);
+}
+
+.veyra-lg-modal {
+  background: linear-gradient(160deg, rgba(252, 249, 242, 0.95), rgba(244, 239, 227, 0.91));
+  -webkit-backdrop-filter: blur(22px) saturate(135%);
+  backdrop-filter: blur(22px) saturate(135%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 253, 248, 0.95),
+    0 24px 60px -20px rgba(11, 29, 39, 0.28);
+}
+
+/* Deep Navy Sidebar (Always Dark Anchor) */
+.veyra-lg-sidebar {
+  background: linear-gradient(172deg, #0b1d27 0%, #091820 58%, #07131a 100%);
+  border-right: 1px solid rgba(255, 252, 238, 0.08);
+  box-shadow:
+    inset -1px 0 rgba(255, 253, 245, 0.04),
+    10px 0 32px -22px rgba(11, 29, 39, 0.45);
+}
+
+/* Dark Nocturne Glass (Auth Pages Only) */
+.veyra-lg-modal-dark {
+  background: linear-gradient(165deg, rgba(16, 42, 54, 0.88), rgba(8, 22, 30, 0.94));
+  -webkit-backdrop-filter: blur(22px) saturate(132%);
+  backdrop-filter: blur(22px) saturate(132%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 253, 245, 0.2),
+    0 28px 72px -22px rgba(0, 0, 0, 0.82);
+}
+
+.veyra-lg-control-dark {
   background: linear-gradient(165deg, rgba(22, 60, 76, 0.62), rgba(13, 36, 46, 0.74));
   -webkit-backdrop-filter: blur(14px) saturate(135%);
   backdrop-filter: blur(14px) saturate(135%);
   border: 1px solid rgba(244, 239, 227, 0.16);
   box-shadow:
-    inset 0 1px rgba(255, 253, 245, 0.2),
-    inset 0 -1px rgba(114, 198, 222, 0.12),
-    0 10px 24px -14px rgba(2, 8, 12, 0.75);
-}
-
-.veyra-lg-modal {
-  background: linear-gradient(165deg, rgba(16, 42, 54, 0.91), rgba(8, 23, 30, 0.95));
-  -webkit-backdrop-filter: blur(24px) saturate(132%);
-  backdrop-filter: blur(24px) saturate(132%);
-  box-shadow:
-    inset 0 1px rgba(255, 253, 245, 0.22),
-    0 32px 84px -24px rgba(0, 0, 0, 0.85);
+    inset 0 1px 0 rgba(255, 253, 245, 0.18),
+    0 8px 20px -12px rgba(0, 5, 9, 0.72);
 }
 
 /* Shimmer loading bar */
@@ -327,42 +443,49 @@ body {
   left: 0;
   width: 38%;
   height: 1px;
-  background: linear-gradient(90deg, transparent, #ebe0a0, transparent);
+  background: linear-gradient(90deg, transparent, #c9a96b, transparent);
   animation: veyraRimSweep 1.8s var(--ease-liquid) infinite;
+}
+
+/* Nocturne Auth Wrapper */
+.veyra-nocturne {
+  color-scheme: dark;
+  background-color: #071015;
+  background-image:
+    radial-gradient(62% 52% at 20% 24%, rgba(20, 53, 66, 0.56) 0%, rgba(7, 16, 21, 0) 70%),
+    radial-gradient(50% 45% at 82% 80%, rgba(201, 169, 107, 0.08) 0%, rgba(7, 16, 21, 0) 68%);
+  color: #f4efe3;
 }
 
 /* Protective directional scrims over 3D visuals */
 .veyra-scrim-auth {
   background: radial-gradient(
     75% 75% at 50% 50%,
-    rgba(7, 16, 21, 0.18) 0%,
-    rgba(7, 16, 21, 0.68) 70%,
-    rgba(7, 16, 21, 0.92) 100%
-  );
-}
-
-.veyra-scrim-banner {
-  background: linear-gradient(
-    90deg,
-    rgba(13, 36, 46, 0.96) 0%,
-    rgba(13, 36, 46, 0.88) 46%,
-    rgba(13, 36, 46, 0.34) 76%,
-    rgba(13, 36, 46, 0.12) 100%
+    rgba(7, 16, 21, 0.12) 0%,
+    rgba(7, 16, 21, 0.58) 72%,
+    rgba(7, 16, 21, 0.88) 100%
   );
 }
 
 /* ------------------------------------------------------------------------------
- * Accessibility Overrides
+ * Accessibility Overrides (Dynamic Media Queries)
  * ------------------------------------------------------------------------------ */
 @media (prefers-reduced-transparency: reduce) {
-  .veyra-lg-sidebar,
   .veyra-lg-nav,
-  .veyra-lg-vessel,
   .veyra-lg-control,
+  .veyra-lg-vessel,
   .veyra-lg-modal {
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
-    background: #102a36 !important;
+    background: #fcf9f2 !important;
+    border-color: rgba(11, 29, 39, 0.22) !important;
+  }
+  .veyra-lg-sidebar,
+  .veyra-lg-modal-dark,
+  .veyra-lg-control-dark {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: #0b1d27 !important;
   }
   .veyra-lg-refract-backdrop {
     display: none !important;

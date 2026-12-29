@@ -4,24 +4,28 @@ import { Slot } from '@radix-ui/react-slot';
 import { cn } from '@/lib/utils';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A96B]/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#071015] cursor-pointer select-none',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#143542]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#F4EFE3] cursor-pointer select-none',
   {
     variants: {
       variant: {
         primary: 'veyra-cta-gold rounded-full',
         secondary:
-          'veyra-lg-control text-[#F4EFE3] hover:border-[#C9A96B]/45 hover:bg-[#194152]/75',
+          'veyra-lg-control rounded-full text-[#0B1D27] hover:border-[#143542]/30 hover:bg-[#FCF9F2]',
         ghost:
-          'text-[#C8C2B4] hover:bg-[#F4EFE3]/10 hover:text-[#F4EFE3]',
+          'text-[#475A63] hover:bg-[#0B1D27]/6 hover:text-[#0B1D27]',
         destructive:
-          'border border-[#F5928C]/40 bg-[#F5928C]/15 text-[#F5928C] hover:bg-[#F5928C]/25',
+          'border border-[#8E2723]/25 bg-[#FCE8E6] text-[#8E2723] hover:bg-[#F9D8D4]',
         outline:
-          'border border-[#F4EFE3]/20 bg-transparent text-[#F4EFE3] hover:border-[#C9A96B]/50 hover:bg-[#194152]/40',
+          'border border-[#0B1D27]/16 bg-[#FCF9F2]/65 text-[#0B1D27] hover:border-[#143542]/35 hover:bg-[#FCF9F2]',
+        teal:
+          'bg-[#143542] text-[#F4EFE3] rounded-full shadow-[0_6px_18px_-8px_rgba(11,29,39,0.45)] hover:bg-[#0B1D27]',
+        'dark-secondary':
+          'veyra-lg-control-dark rounded-full text-[#F4EFE3] hover:border-[#C9A96B]/45 hover:bg-[#194152]/75 focus-visible:ring-[#C9A96B]/70 focus-visible:ring-offset-[#071015]',
       },
       size: {
         sm: 'min-h-[36px] px-3 text-xs',
-        md: 'min-h-[42px] px-4 py-2 text-sm',
-        lg: 'min-h-[46px] px-6 py-2.5 text-sm',
+        md: 'min-h-[40px] px-4 py-2 text-sm',
+        lg: 'min-h-[44px] px-6 py-2.5 text-sm',
         icon: 'h-10 w-10 p-0',
       },
     },
@@ -58,14 +62,18 @@ export function Button({
 export function Input({
   className,
   type = 'text',
+  surface = 'light',
   ...props
-}: React.InputHTMLAttributes<HTMLInputElement>) {
+}: React.InputHTMLAttributes<HTMLInputElement> & { surface?: 'light' | 'dark' }) {
   return (
     <input
       data-slot="input"
       type={type}
       className={cn(
-        'min-h-[42px] w-full rounded-xl border border-[#F4EFE3]/18 bg-[#09171E]/85 px-3.5 py-2 text-sm text-[#F4EFE3] placeholder:text-[#9AA2A3]/80 shadow-[inset_0_1px_2px_rgba(0,0,0,0.35)] transition-colors focus:border-[#C9A96B]/70 focus:outline-none focus:ring-2 focus:ring-[#C9A96B]/30 disabled:cursor-not-allowed disabled:opacity-50',
+        'min-h-[42px] w-full rounded-[10px] px-3.5 py-2 text-sm transition-colors focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-50',
+        surface === 'dark'
+          ? 'border border-[#F4EFE3]/18 bg-[#09171E]/85 text-[#F4EFE3] placeholder:text-[#9AA2A3] focus:border-[#C9A96B]/70 focus:ring-[#C9A96B]/30'
+          : 'border border-[#0B1D27]/15 bg-[#FCF9F2] text-[#0B1D27] placeholder:text-[#54666E]/80 shadow-[inset_0_1px_2px_rgba(11,29,39,0.03)] focus:border-[#143542]/65 focus:ring-[#143542]/18',
         className
       )}
       {...props}
@@ -75,13 +83,17 @@ export function Input({
 
 export function Textarea({
   className,
+  surface = 'light',
   ...props
-}: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+}: React.TextareaHTMLAttributes<HTMLTextAreaElement> & { surface?: 'light' | 'dark' }) {
   return (
     <textarea
       data-slot="textarea"
       className={cn(
-        'min-h-[96px] w-full rounded-xl border border-[#F4EFE3]/18 bg-[#09171E]/85 px-3.5 py-2.5 text-sm text-[#F4EFE3] placeholder:text-[#9AA2A3]/80 shadow-[inset_0_1px_2px_rgba(0,0,0,0.35)] transition-colors focus:border-[#C9A96B]/70 focus:outline-none focus:ring-2 focus:ring-[#C9A96B]/30 disabled:cursor-not-allowed disabled:opacity-50',
+        'min-h-[96px] w-full rounded-[10px] px-3.5 py-2.5 text-sm leading-relaxed transition-colors focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-50',
+        surface === 'dark'
+          ? 'border border-[#F4EFE3]/18 bg-[#09171E]/85 text-[#F4EFE3] placeholder:text-[#9AA2A3] focus:border-[#C9A96B]/70 focus:ring-[#C9A96B]/30'
+          : 'border border-[#0B1D27]/15 bg-[#FCF9F2] text-[#0B1D27] placeholder:text-[#54666E]/80 shadow-[inset_0_1px_2px_rgba(11,29,39,0.03)] focus:border-[#143542]/65 focus:ring-[#143542]/18',
         className
       )}
       {...props}
@@ -91,13 +103,15 @@ export function Textarea({
 
 export function Label({
   className,
+  surface = 'light',
   ...props
-}: React.LabelHTMLAttributes<HTMLLabelElement>) {
+}: React.LabelHTMLAttributes<HTMLLabelElement> & { surface?: 'light' | 'dark' }) {
   return (
     <label
       data-slot="label"
       className={cn(
-        'block text-xs font-medium uppercase tracking-[0.12em] text-[#C8C2B4]',
+        'block text-xs font-semibold tracking-[0.01em]',
+        surface === 'dark' ? 'text-[#D6CFC0]' : 'text-[#143542]',
         className
       )}
       style={{ fontFamily: 'var(--font-ui)' }}
@@ -108,14 +122,18 @@ export function Label({
 
 export function Select({
   className,
+  surface = 'light',
   children,
   ...props
-}: React.SelectHTMLAttributes<HTMLSelectElement>) {
+}: React.SelectHTMLAttributes<HTMLSelectElement> & { surface?: 'light' | 'dark' }) {
   return (
     <select
       data-slot="select"
       className={cn(
-        'min-h-[42px] w-full rounded-xl border border-[#F4EFE3]/18 bg-[#09171E]/90 px-3 py-2 text-sm text-[#F4EFE3] transition-colors focus:border-[#C9A96B]/70 focus:outline-none focus:ring-2 focus:ring-[#C9A96B]/30 disabled:cursor-not-allowed disabled:opacity-50',
+        'min-h-[42px] w-full rounded-[10px] px-3 py-2 text-sm transition-colors focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-50',
+        surface === 'dark'
+          ? 'border border-[#F4EFE3]/18 bg-[#09171E]/90 text-[#F4EFE3] focus:border-[#C9A96B]/70 focus:ring-[#C9A96B]/30'
+          : 'border border-[#0B1D27]/15 bg-[#FCF9F2] text-[#0B1D27] focus:border-[#143542]/65 focus:ring-[#143542]/18',
         className
       )}
       {...props}
@@ -126,17 +144,18 @@ export function Select({
 }
 
 const badgeVariants = cva(
-  'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap',
+  'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap tracking-[0.01em]',
   {
     variants: {
       tone: {
-        neutral: 'border-[#F4EFE3]/18 bg-[#F4EFE3]/8 text-[#C8C2B4]',
-        gold: 'border-[#C9A96B]/40 bg-[#C9A96B]/15 text-[#EBE0A0]',
-        success: 'border-[#6ED3A7]/35 bg-[#26805C]/20 text-[#6ED3A7]',
-        info: 'border-[#7CC9E6]/35 bg-[#1F6C8C]/22 text-[#7CC9E6]',
-        warning: 'border-[#F2C97D]/36 bg-[#BA862A]/20 text-[#F2C97D]',
-        overdue: 'border-[#F5928C]/40 bg-[#B43A34]/22 text-[#F5928C]',
-        blocked: 'border-[#FFAC6B]/45 bg-[#C4521C]/24 text-[#FFAC6B]',
+        neutral: 'border-[#0B1D27]/12 bg-[#EDE8DC] text-[#475A63]',
+        gold: 'border-[#C9A96B]/45 bg-[#FBF3E0] text-[#7A5C27]',
+        success: 'border-[#165E44]/22 bg-[#E1F2EB] text-[#165E44]',
+        info: 'border-[#143542]/20 bg-[#DCEBE7] text-[#143542]',
+        warning: 'border-[#7A520B]/24 bg-[#FAF0D7] text-[#7A520B]',
+        overdue: 'border-[#8E2723]/24 bg-[#FCE8E6] text-[#8E2723]',
+        blocked: 'border-[#9A3B12]/28 bg-[#FDECE2] text-[#9A3B12]',
+        'dark-gold': 'border-[#C9A96B]/40 bg-[#C9A96B]/16 text-[#EBE0A0]',
       },
     },
     defaultVariants: {
@@ -163,17 +182,20 @@ export function Badge({ className, tone, ...props }: BadgeProps) {
 export function Eyebrow({
   children,
   className,
+  surface = 'light',
 }: {
   children: React.ReactNode;
   className?: string;
+  surface?: 'light' | 'dark';
 }) {
   return (
     <p
       className={cn(
-        'text-[11px] font-medium uppercase tracking-[0.18em] text-[#C9A96B]',
+        'text-xs font-medium',
+        surface === 'dark' ? 'text-[#C9A96B]' : 'text-[#7A5C27]',
         className
       )}
-      style={{ fontFamily: 'var(--font-wordmark)' }}
+      style={{ fontFamily: 'var(--font-ui)' }}
     >
       {children}
     </p>
@@ -186,27 +208,30 @@ export function PageHeader({
   description,
   actions,
 }: {
-  eyebrow: string;
+  eyebrow?: string;
   title: string;
   description?: string;
   actions?: React.ReactNode;
 }) {
   return (
-    <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        <Eyebrow>{eyebrow}</Eyebrow>
+        {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
         <h1
-          className="mt-1 text-3xl font-medium tracking-[-0.015em] text-[#F4EFE3] sm:text-4xl"
+          className={cn(
+            'text-[28px] font-medium leading-[1.12] tracking-[-0.015em] text-[#0B1D27] sm:text-[34px]',
+            eyebrow && 'mt-0.5'
+          )}
           style={{ fontFamily: 'var(--font-display)' }}
         >
           {title}
         </h1>
         {description ? (
-          <p className="mt-1.5 max-w-2xl text-sm text-[#C8C2B4]">{description}</p>
+          <p className="mt-1 max-w-2xl text-sm text-[#475A63]">{description}</p>
         ) : null}
       </div>
       {actions ? (
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">{actions}</div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>
       ) : null}
     </header>
   );
@@ -224,20 +249,20 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-[20px] border border-dashed border-[#C9A96B]/25 bg-[#102A36]/40 px-6 py-12 text-center">
+    <div className="flex flex-col items-center justify-center rounded-[18px] border border-dashed border-[#143542]/22 bg-[#FCF9F2]/75 px-6 py-10 text-center">
       {icon ? (
-        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#C9A96B]/30 bg-[#133443]/70 text-[#C9A96B]">
+        <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-[#DCEBE7] text-[#143542]">
           {icon}
         </div>
       ) : null}
       <h3
-        className="text-2xl font-medium text-[#F4EFE3]"
+        className="text-2xl font-medium text-[#0B1D27]"
         style={{ fontFamily: 'var(--font-display)' }}
       >
         {title}
       </h3>
-      <p className="mt-1.5 max-w-md text-sm text-[#C8C2B4]">{description}</p>
-      {action ? <div className="mt-5">{action}</div> : null}
+      <p className="mt-1.5 max-w-md text-sm text-[#475A63]">{description}</p>
+      {action ? <div className="mt-4">{action}</div> : null}
     </div>
   );
 }
