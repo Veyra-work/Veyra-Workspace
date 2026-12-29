@@ -43,7 +43,11 @@ export function InviteAcceptForm({
         setErrorMsg(res.error ?? 'Could not accept invitation.');
         return;
       }
-      router.replace('/');
+      if (res.data?.signedIn === false) {
+        router.replace('/login');
+      } else {
+        router.replace('/');
+      }
       router.refresh();
     });
   };

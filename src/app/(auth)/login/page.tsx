@@ -2,6 +2,7 @@ import React from 'react';
 import { AuthShell } from '@/components/features/auth/auth-shell';
 import { LoginForm } from '@/components/features/auth/login-form';
 import { isSupabaseConfigured } from '@/lib/env';
+import { sanitizeNextPath } from '@/lib/auth/redirects';
 
 export const metadata = {
   title: 'Sign In',
@@ -20,7 +21,7 @@ export default async function LoginPage({
       <LoginForm
         setupPending={setupPending}
         errorCode={sp.error}
-        nextPath={sp.next ?? '/'}
+        nextPath={sanitizeNextPath(sp.next)}
       />
     </AuthShell>
   );

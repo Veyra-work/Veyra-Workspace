@@ -36,12 +36,60 @@ export const inviteAcceptSchema = z
     path: ['confirmPassword'],
   });
 
-export const createInviteSchema = z.object({
-  email: z.string().trim().toLowerCase().email('Enter a valid email address').max(254),
-  role: z.enum(['owner', 'team_head', 'member']),
-  initialTeamIds: z.array(uuid).default([]),
-  initialHeadTeamIds: z.array(uuid).default([]),
-});
+export const uuidSchema = uuid;
+
+export const createInviteSchema = z
+  .object({
+    email: z.string().trim().toLowerCase().email('Enter a valid email address').max(254),
+    role: z.enum(['owner', 'team_head', 'member']),
+    initialTeamIds: z.array(uuid).default([]),
+    initialHeadTeamIds: z.array(uuid).default([]),
+  })
+  .refine(
+    (d) => d.initialHeadTeamIds.every((id) => d.initialTeamIds.includes(id)),
+    {
+      message: 'Headed departments must also be included in assigned departments.',
+      path: ['initialHeadTeamIds'],
+    }
+  )
+  .refine(
+    (d) => d.initialHeadTeamIds.length === 0 || d.role !== 'member',
+    {
+      message: 'Team Members cannot be invited as department heads.',
+      path: ['role'],
+    }
+  );
+
+export const updateMemberRoleStatusSchema = z
+  .object({
+    memberId: uuid,
+    role: z.enum(['owner', 'team_head', 'member']),
+    status: z.enum(['active', 'suspended', 'removed']),
+  })
+  .strict();
+
+export const setMemberTeamAssignmentSchema = z
+  .object({
+    teamId: uuid,
+    memberId: uuid,
+    assigned: z.boolean(),
+    isHead: z.boolean(),
+  })
+  .strict();
+
+export const toggleAnnouncementPinSchema = z
+  .object({
+    id: uuid,
+    isPinned: z.boolean(),
+  })
+  .strict();
+
+export const convertActionItemSchema = z
+  .object({
+    actionItemId: uuid,
+    meetingId: uuid,
+  })
+  .strict();
 
 export const taskStatusSchema = z.enum(['todo', 'in_progress', 'review', 'done']);
 export const taskPrioritySchema = z.enum(['low', 'medium', 'high', 'urgent']);

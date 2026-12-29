@@ -97,6 +97,33 @@ export async function requireWorkspaceOwner(): Promise<AuthenticatedMemberContex
   return ctx;
 }
 
+/**
+ * Structured auth guard for Server Actions wrapped in try/catch blocks.
+ * Avoids throwing Next.js redirect sentinels that try/catch could turn into error messages.
+ */
+export async function requireActionMember(): Promise<
+  | { ok: true; ctx: AuthenticatedMemberContext }
+  | { ok: false; error: string }
+> {
+  const ctx = await getActiveMemberContext();
+  if (!ctx) {
+    return { ok: false, error: 'Authentication required. Please sign in again.' };
+  }
+  return { ok: true, ctx };
+}
+
+export async function requireActionOwner(): Promise<
+  | { ok: true; ctx: AuthenticatedMemberContext }
+  | { ok: false; error: string }
+> {
+  const auth = await requireActionMember();
+  if (!auth.ok) return auth;
+  if (auth.ctx.role !== 'owner') {
+    return { ok: false, error: 'Only the Workspace Owner can perform this action.' };
+  }
+  return auth;
+}
+
 export function canManageTeam(ctx: AuthenticatedMemberContext, teamId: string): boolean {
   return ctx.role === 'owner' || (ctx.role === 'team_head' && ctx.headTeamIds.includes(teamId));
 }

@@ -178,9 +178,9 @@ export function TaskDetailClient({
       return;
     }
 
-    const { signedUrl, storagePath, cleanName } = (await prep.json()) as {
+    const { intentId, signedUrl, cleanName } = (await prep.json()) as {
+      intentId: string;
       signedUrl: string;
-      storagePath: string;
       cleanName: string;
     };
 
@@ -205,20 +205,14 @@ export function TaskDetailClient({
       return;
     }
 
-    const reg = await registerTaskAttachmentAction({
-      taskId: task.id,
-      storagePath,
-      fileName: cleanName,
-      mimeType: file.type,
-      sizeBytes: file.size,
-    });
+    const reg = await registerTaskAttachmentAction({ intentId });
 
     setUploadPct(null);
     if (!reg.ok) {
       setFeedback({ kind: 'err', msg: reg.error ?? 'Failed to record file.' });
       return;
     }
-    setFeedback({ kind: 'ok', msg: 'Attachment uploaded privately.' });
+    setFeedback({ kind: 'ok', msg: `Attachment "${cleanName}" uploaded privately.` });
     router.refresh();
   };
 
@@ -227,7 +221,11 @@ export function TaskDetailClient({
     const res = await fetch('/api/files/signed-url', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode: 'download', storagePath: att.storage_path }),
+      body: JSON.stringify({
+        mode: 'download',
+        entityType: 'task',
+        attachmentId: att.id,
+      }),
     });
     if (!res.ok) {
       setFeedback({ kind: 'err', msg: 'Not authorised to preview this file.' });
@@ -237,11 +235,15 @@ export function TaskDetailClient({
     setPreviewUrl({ url: signedUrl, name: att.file_name, mime: att.mime_type });
   };
 
-  const handleDownload = async (storagePath: string) => {
+  const handleDownload = async (attachmentId: string) => {
     const res = await fetch('/api/files/signed-url', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode: 'download', storagePath }),
+      body: JSON.stringify({
+        mode: 'download',
+        entityType: 'task',
+        attachmentId,
+      }),
     });
     if (!res.ok) {
       setFeedback({ kind: 'err', msg: 'Not authorised to download this file.' });
@@ -565,7 +567,7 @@ export function TaskDetailClient({
                       <Button
                         size="sm"
                         variant="secondary"
-                        onClick={() => void handleDownload(att.storage_path)}
+                        onClick={() => void handleDownload(att.id)}
                       >
                         <Download className="h-3.5 w-3.5" />
                         Download

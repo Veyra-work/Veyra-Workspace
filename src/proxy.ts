@@ -15,6 +15,17 @@ function isPublicPath(pathname: string): boolean {
 }
 
 /**
+ * Copies cookie mutations (refreshed sessions or sign-out clears) from the Supabase
+ * staging response onto any redirect or error response returned by proxy().
+ */
+export function copyResponseCookies(source: NextResponse, target: NextResponse): NextResponse {
+  for (const cookie of source.cookies.getAll()) {
+    target.cookies.set(cookie);
+  }
+  return target;
+}
+
+/**
  * Next.js 16 proxy (replaces legacy middleware.ts).
  * Refreshes Supabase SSR session cookies and enforces invitation-only route gating.
  */
@@ -70,12 +81,15 @@ export async function proxy(request: NextRequest) {
 
   if (!user && !isPublicPath(pathname)) {
     if (pathname.startsWith('/api/')) {
-      return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
+      return copyResponseCookies(
+        supabaseResponse,
+        NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
+      );
     }
     const url = request.nextUrl.clone();
     url.pathname = '/login';
     url.searchParams.set('next', pathname);
-    return NextResponse.redirect(url);
+    return copyResponseCookies(supabaseResponse, NextResponse.redirect(url));
   }
 
   if (user && !isPublicPath(pathname)) {
@@ -88,12 +102,15 @@ export async function proxy(request: NextRequest) {
     if (!member || member.status !== 'active') {
       await supabase.auth.signOut();
       if (pathname.startsWith('/api/')) {
-        return NextResponse.json({ error: 'Workspace access revoked.' }, { status: 403 });
+        return copyResponseCookies(
+          supabaseResponse,
+          NextResponse.json({ error: 'Workspace access revoked.' }, { status: 403 })
+        );
       }
       const url = request.nextUrl.clone();
       url.pathname = '/login';
       url.searchParams.set('error', 'access_revoked');
-      return NextResponse.redirect(url);
+      return copyResponseCookies(supabaseResponse, NextResponse.redirect(url));
     }
   }
 

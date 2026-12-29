@@ -6,17 +6,20 @@ import {
   canManageContent,
   canManageContentAccounts,
   canManageTeam,
-  requireActiveMember,
-  requireWorkspaceOwner,
+  requireActionMember,
+  requireActionOwner,
 } from '@/lib/auth/session';
 import {
   announcementSchema,
   contentAccountSchema,
   contentItemSchema,
+  convertActionItemSchema,
   createTeamSchema,
   meetingActionItemSchema,
   meetingSchema,
   teamGoalSchema,
+  toggleAnnouncementPinSchema,
+  uuidSchema,
   weeklyUpdateReviewSchema,
   weeklyUpdateSchema,
 } from '@/lib/validation/schemas';
@@ -29,7 +32,10 @@ import type { ActionResult } from '@/app/actions/auth';
 // ------------------------------------------------------------------------------
 export async function createTeamAction(input: unknown): Promise<ActionResult> {
   try {
-    const ctx = await requireWorkspaceOwner();
+    const auth = await requireActionOwner();
+    if (!auth.ok) return { ok: false, error: auth.error };
+    const ctx = auth.ctx;
+
     const parsed = createTeamSchema.safeParse(input);
     if (!parsed.success) {
       return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid team details.' };
@@ -66,7 +72,10 @@ export async function createTeamAction(input: unknown): Promise<ActionResult> {
 }
 
 export async function upsertTeamGoalAction(input: unknown): Promise<ActionResult> {
-  const ctx = await requireActiveMember();
+  const auth = await requireActionMember();
+  if (!auth.ok) return { ok: false, error: auth.error };
+  const ctx = auth.ctx;
+
   const parsed = teamGoalSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid goal.' };
@@ -85,11 +94,36 @@ export async function upsertTeamGoalAction(input: unknown): Promise<ActionResult
     status: parsed.data.status,
   };
 
-  const { error } = parsed.data.id
-    ? await supabase.from('team_goals').update(payload).eq('id', parsed.data.id)
-    : await supabase.from('team_goals').insert({ ...payload, created_by: ctx.memberId });
+  if (parsed.data.id) {
+    const { data: existing } = await supabase
+      .from('team_goals')
+      .select('id, team_id')
+      .eq('id', parsed.data.id)
+      .maybeSingle();
 
-  if (error) return { ok: false, error: safeErrorMessage(error) };
+    if (!existing || !canManageTeam(ctx, existing.team_id)) {
+      return { ok: false, error: 'Goal not found or access denied.' };
+    }
+
+    const { data: updated, error } = await supabase
+      .from('team_goals')
+      .update(payload)
+      .eq('id', parsed.data.id)
+      .select('id')
+      .maybeSingle();
+
+    if (error || !updated) {
+      return { ok: false, error: safeErrorMessage(error, 'Goal not found or not authorised.') };
+    }
+  } else {
+    const { data: created, error } = await supabase
+      .from('team_goals')
+      .insert({ ...payload, created_by: ctx.memberId })
+      .select('id')
+      .maybeSingle();
+    if (error || !created) return { ok: false, error: safeErrorMessage(error) };
+  }
+
   revalidatePath('/teams');
   return { ok: true };
 }
@@ -98,7 +132,10 @@ export async function upsertTeamGoalAction(input: unknown): Promise<ActionResult
 // Announcements
 // ------------------------------------------------------------------------------
 export async function createAnnouncementAction(input: unknown): Promise<ActionResult> {
-  const ctx = await requireActiveMember();
+  const auth = await requireActionMember();
+  if (!auth.ok) return { ok: false, error: auth.error };
+  const ctx = auth.ctx;
+
   const parsed = announcementSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid announcement.' };
@@ -112,27 +149,47 @@ export async function createAnnouncementAction(input: unknown): Promise<ActionRe
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.from('announcements').insert({
-    title: parsed.data.title,
-    body: parsed.data.body,
-    author_id: ctx.memberId,
-    scope: parsed.data.scope,
-    team_id: parsed.data.scope === 'team' ? parsed.data.teamId : null,
-    is_pinned: parsed.data.isPinned,
-  });
+  const { data, error } = await supabase
+    .from('announcements')
+    .insert({
+      title: parsed.data.title,
+      body: parsed.data.body,
+      author_id: ctx.memberId,
+      scope: parsed.data.scope,
+      team_id: parsed.data.scope === 'team' ? parsed.data.teamId : null,
+      is_pinned: parsed.data.isPinned,
+    })
+    .select('id')
+    .maybeSingle();
 
-  if (error) return { ok: false, error: safeErrorMessage(error) };
+  if (error || !data) return { ok: false, error: safeErrorMessage(error) };
   revalidatePath('/');
   revalidatePath('/teams');
   return { ok: true };
 }
 
 export async function toggleAnnouncementPinAction(id: string, isPinned: boolean): Promise<ActionResult> {
-  await requireActiveMember();
+  const auth = await requireActionMember();
+  if (!auth.ok) return { ok: false, error: auth.error };
+
+  const parsed = toggleAnnouncementPinSchema.safeParse({ id, isPinned });
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid announcement update.' };
+  }
+
   const supabase = await createClient();
-  const { error } = await supabase.from('announcements').update({ is_pinned: isPinned }).eq('id', id);
-  if (error) return { ok: false, error: safeErrorMessage(error, 'Not authorised.') };
+  const { data, error } = await supabase
+    .from('announcements')
+    .update({ is_pinned: parsed.data.isPinned })
+    .eq('id', parsed.data.id)
+    .select('id')
+    .maybeSingle();
+
+  if (error || !data) {
+    return { ok: false, error: safeErrorMessage(error, 'Announcement not found or not authorised.') };
+  }
   revalidatePath('/');
+  revalidatePath('/teams');
   return { ok: true };
 }
 
@@ -140,7 +197,10 @@ export async function toggleAnnouncementPinAction(id: string, isPinned: boolean)
 // Content Accounts & Items (manual posting only)
 // ------------------------------------------------------------------------------
 export async function createContentAccountAction(input: unknown): Promise<ActionResult> {
-  const ctx = await requireActiveMember();
+  const auth = await requireActionMember();
+  if (!auth.ok) return { ok: false, error: auth.error };
+  const ctx = auth.ctx;
+
   if (!canManageContentAccounts(ctx)) {
     return { ok: false, error: 'Only the Workspace Owner or Marketing Head may add accounts.' };
   }
@@ -149,20 +209,27 @@ export async function createContentAccountAction(input: unknown): Promise<Action
     return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid account.' };
   }
   const supabase = await createClient();
-  const { error } = await supabase.from('content_accounts').insert({
-    name: parsed.data.name,
-    account_type: parsed.data.accountType,
-    platform: parsed.data.platform,
-    handle: parsed.data.handle ?? null,
-    owner_member_id: parsed.data.ownerMemberId ?? null,
-  });
-  if (error) return { ok: false, error: safeErrorMessage(error) };
+  const { data, error } = await supabase
+    .from('content_accounts')
+    .insert({
+      name: parsed.data.name,
+      account_type: parsed.data.accountType,
+      platform: parsed.data.platform,
+      handle: parsed.data.handle ?? null,
+      owner_member_id: parsed.data.ownerMemberId ?? null,
+    })
+    .select('id')
+    .maybeSingle();
+  if (error || !data) return { ok: false, error: safeErrorMessage(error) };
   revalidatePath('/content');
   return { ok: true };
 }
 
 export async function upsertContentItemAction(input: unknown): Promise<ActionResult> {
-  const ctx = await requireActiveMember();
+  const auth = await requireActionMember();
+  if (!auth.ok) return { ok: false, error: auth.error };
+  const ctx = auth.ctx;
+
   if (!canManageContent(ctx)) {
     return { ok: false, error: 'Only the Workspace Owner or Marketing team can edit content.' };
   }
@@ -172,24 +239,73 @@ export async function upsertContentItemAction(input: unknown): Promise<ActionRes
   }
 
   const supabase = await createClient();
-  const payload = {
-    title: parsed.data.title,
-    account_id: parsed.data.accountId,
-    platform: parsed.data.platform,
-    assignee_id: parsed.data.assigneeId ?? null,
-    caption: parsed.data.caption ?? null,
-    script_notes: parsed.data.scriptNotes ?? null,
-    external_link: parsed.data.externalLink ?? null,
-    scheduled_for: parsed.data.scheduledFor ? new Date(parsed.data.scheduledFor).toISOString() : null,
-    stage: parsed.data.stage,
-    posted_at: parsed.data.stage === 'posted' ? new Date().toISOString() : null,
-  };
 
-  const { error } = parsed.data.id
-    ? await supabase.from('content_items').update(payload).eq('id', parsed.data.id)
-    : await supabase.from('content_items').insert({ ...payload, created_by: ctx.memberId });
+  if (parsed.data.id) {
+    const { data: existing } = await supabase
+      .from('content_items')
+      .select('id, stage, posted_at')
+      .eq('id', parsed.data.id)
+      .maybeSingle();
 
-  if (error) return { ok: false, error: safeErrorMessage(error) };
+    if (!existing) {
+      return { ok: false, error: 'Content item not found or access denied.' };
+    }
+
+    // TD-12: Preserve original posted_at when editing an already-posted item
+    const nextPostedAt =
+      parsed.data.stage === 'posted'
+        ? existing.stage === 'posted' && existing.posted_at
+          ? existing.posted_at
+          : new Date().toISOString()
+        : null;
+
+    const { data: updated, error } = await supabase
+      .from('content_items')
+      .update({
+        title: parsed.data.title,
+        account_id: parsed.data.accountId,
+        platform: parsed.data.platform,
+        assignee_id: parsed.data.assigneeId ?? null,
+        caption: parsed.data.caption ?? null,
+        script_notes: parsed.data.scriptNotes ?? null,
+        external_link: parsed.data.externalLink ?? null,
+        scheduled_for: parsed.data.scheduledFor
+          ? new Date(parsed.data.scheduledFor).toISOString()
+          : null,
+        stage: parsed.data.stage,
+        posted_at: nextPostedAt,
+      })
+      .eq('id', parsed.data.id)
+      .select('id')
+      .maybeSingle();
+
+    if (error || !updated) {
+      return { ok: false, error: safeErrorMessage(error, 'Content item not authorised to update.') };
+    }
+  } else {
+    const { data: created, error } = await supabase
+      .from('content_items')
+      .insert({
+        title: parsed.data.title,
+        account_id: parsed.data.accountId,
+        platform: parsed.data.platform,
+        assignee_id: parsed.data.assigneeId ?? null,
+        caption: parsed.data.caption ?? null,
+        script_notes: parsed.data.scriptNotes ?? null,
+        external_link: parsed.data.externalLink ?? null,
+        scheduled_for: parsed.data.scheduledFor
+          ? new Date(parsed.data.scheduledFor).toISOString()
+          : null,
+        stage: parsed.data.stage,
+        posted_at: parsed.data.stage === 'posted' ? new Date().toISOString() : null,
+        created_by: ctx.memberId,
+      })
+      .select('id')
+      .maybeSingle();
+
+    if (error || !created) return { ok: false, error: safeErrorMessage(error) };
+  }
+
   revalidatePath('/content');
   return { ok: true };
 }
@@ -198,7 +314,10 @@ export async function upsertContentItemAction(input: unknown): Promise<ActionRes
 // Weekly Updates
 // ------------------------------------------------------------------------------
 export async function saveWeeklyUpdateAction(input: unknown): Promise<ActionResult> {
-  const ctx = await requireActiveMember();
+  const auth = await requireActionMember();
+  if (!auth.ok) return { ok: false, error: auth.error };
+  const ctx = auth.ctx;
+
   const parsed = weeklyUpdateSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid weekly update.' };
@@ -225,15 +344,29 @@ export async function saveWeeklyUpdateAction(input: unknown): Promise<ActionResu
       : {}),
   };
 
-  const { error } = existing
-    ? await supabase.from('weekly_updates').update(payload).eq('id', existing.id)
-    : await supabase.from('weekly_updates').insert({
+  if (existing) {
+    const { data: updated, error } = await supabase
+      .from('weekly_updates')
+      .update(payload)
+      .eq('id', existing.id)
+      .select('id')
+      .maybeSingle();
+    if (error || !updated) {
+      return { ok: false, error: safeErrorMessage(error, 'Could not save weekly update.') };
+    }
+  } else {
+    const { data: created, error } = await supabase
+      .from('weekly_updates')
+      .insert({
         member_id: ctx.memberId,
         week_start_date: parsed.data.weekStartDate,
         ...payload,
-      });
+      })
+      .select('id')
+      .maybeSingle();
+    if (error || !created) return { ok: false, error: safeErrorMessage(error) };
+  }
 
-  if (error) return { ok: false, error: safeErrorMessage(error) };
   revalidatePath('/updates');
   revalidatePath('/');
   revalidatePath('/teams');
@@ -241,23 +374,30 @@ export async function saveWeeklyUpdateAction(input: unknown): Promise<ActionResu
 }
 
 export async function reviewWeeklyUpdateAction(input: unknown): Promise<ActionResult> {
-  const ctx = await requireActiveMember();
+  const auth = await requireActionMember();
+  if (!auth.ok) return { ok: false, error: auth.error };
+  const ctx = auth.ctx;
+
   const parsed = weeklyUpdateReviewSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid review note.' };
   }
 
   const supabase = await createClient();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('weekly_updates')
     .update({
       reviewed_by: ctx.memberId,
       reviewed_at: new Date().toISOString(),
       review_note: parsed.data.reviewNote,
     })
-    .eq('id', parsed.data.updateId);
+    .eq('id', parsed.data.updateId)
+    .select('id')
+    .maybeSingle();
 
-  if (error) return { ok: false, error: safeErrorMessage(error, 'Not authorised to review this update.') };
+  if (error || !data) {
+    return { ok: false, error: safeErrorMessage(error, 'Not authorised to review this update.') };
+  }
   revalidatePath('/updates');
   return { ok: true };
 }
@@ -266,21 +406,47 @@ export async function reviewWeeklyUpdateAction(input: unknown): Promise<ActionRe
 // Meetings & Atomic Action-Item Conversion
 // ------------------------------------------------------------------------------
 export async function upsertMeetingAction(input: unknown): Promise<ActionResult<{ id: string }>> {
-  const ctx = await requireActiveMember();
+  const auth = await requireActionMember();
+  if (!auth.ok) return { ok: false, error: auth.error };
+  const ctx = auth.ctx;
+
   const parsed = meetingSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid meeting details.' };
   }
 
-  if (parsed.data.teamId) {
-    if (!canManageTeam(ctx, parsed.data.teamId)) {
-      return { ok: false, error: 'Only the Workspace Owner or Team Head can manage team meetings.' };
+  const supabase = await createClient();
+
+  if (parsed.data.id) {
+    // NEW-04: Verify permission on BOTH existing meeting team AND requested target team
+    const { data: existing } = await supabase
+      .from('meetings')
+      .select('id, team_id')
+      .eq('id', parsed.data.id)
+      .maybeSingle();
+
+    if (!existing) {
+      return { ok: false, error: 'Meeting not found or access denied.' };
     }
-  } else if (ctx.role !== 'owner') {
-    return { ok: false, error: 'Only the Workspace Owner can create cross-team meetings.' };
+    const canEditExisting =
+      existing.team_id ? canManageTeam(ctx, existing.team_id) : ctx.role === 'owner';
+    if (!canEditExisting) {
+      return { ok: false, error: 'Not authorised to update this meeting.' };
+    }
+    const requestedTeamId = parsed.data.teamId ?? null;
+    if (requestedTeamId !== existing.team_id && ctx.role !== 'owner') {
+      return { ok: false, error: 'Only the Workspace Owner can move a meeting between departments.' };
+    }
+  } else {
+    if (parsed.data.teamId) {
+      if (!canManageTeam(ctx, parsed.data.teamId)) {
+        return { ok: false, error: 'Only the Workspace Owner or Team Head can manage team meetings.' };
+      }
+    } else if (ctx.role !== 'owner') {
+      return { ok: false, error: 'Only the Workspace Owner can create cross-team meetings.' };
+    }
   }
 
-  const supabase = await createClient();
   const payload = {
     title: parsed.data.title,
     starts_at: new Date(parsed.data.startsAt).toISOString(),
@@ -294,14 +460,21 @@ export async function upsertMeetingAction(input: unknown): Promise<ActionResult<
 
   let meetingId = parsed.data.id;
   if (meetingId) {
-    const { error } = await supabase.from('meetings').update(payload).eq('id', meetingId);
-    if (error) return { ok: false, error: safeErrorMessage(error) };
+    const { data: updated, error } = await supabase
+      .from('meetings')
+      .update(payload)
+      .eq('id', meetingId)
+      .select('id')
+      .maybeSingle();
+    if (error || !updated) {
+      return { ok: false, error: safeErrorMessage(error, 'Meeting update was not authorised.') };
+    }
   } else {
     const { data, error } = await supabase
       .from('meetings')
       .insert({ ...payload, created_by: ctx.memberId })
       .select('id')
-      .single();
+      .maybeSingle();
     if (error || !data) return { ok: false, error: safeErrorMessage(error) };
     meetingId = data.id;
   }
@@ -309,15 +482,26 @@ export async function upsertMeetingAction(input: unknown): Promise<ActionResult<
   const resolvedMeetingId = meetingId;
   if (!resolvedMeetingId) return { ok: false, error: 'Missing meeting identifier.' };
 
-  // Sync participants
-  await supabase.from('meeting_participants').delete().eq('meeting_id', resolvedMeetingId);
-  if (parsed.data.participantIds.length > 0) {
-    await supabase.from('meeting_participants').insert(
-      parsed.data.participantIds.map((memberId) => ({
+  // Sync participants and check errors explicitly (NEW-04)
+  const { error: delErr } = await supabase
+    .from('meeting_participants')
+    .delete()
+    .eq('meeting_id', resolvedMeetingId);
+  if (delErr) {
+    return { ok: false, error: safeErrorMessage(delErr, 'Could not update meeting participants.') };
+  }
+
+  const uniqueParticipants = Array.from(new Set(parsed.data.participantIds));
+  if (uniqueParticipants.length > 0) {
+    const { error: insErr } = await supabase.from('meeting_participants').insert(
+      uniqueParticipants.map((memberId) => ({
         meeting_id: resolvedMeetingId,
         member_id: memberId,
       }))
     );
+    if (insErr) {
+      return { ok: false, error: safeErrorMessage(insErr, 'Could not save meeting participants.') };
+    }
   }
 
   revalidatePath('/meetings');
@@ -327,20 +511,26 @@ export async function upsertMeetingAction(input: unknown): Promise<ActionResult<
 }
 
 export async function addMeetingActionItemAction(input: unknown): Promise<ActionResult> {
-  await requireActiveMember();
+  const auth = await requireActionMember();
+  if (!auth.ok) return { ok: false, error: auth.error };
+
   const parsed = meetingActionItemSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid action item.' };
   }
   const supabase = await createClient();
-  const { error } = await supabase.from('meeting_action_items').insert({
-    meeting_id: parsed.data.meetingId,
-    description: parsed.data.description,
-    responsible_member_id: parsed.data.responsibleMemberId ?? null,
-    team_id: parsed.data.teamId ?? null,
-    due_date: parsed.data.dueDate ?? null,
-  });
-  if (error) return { ok: false, error: safeErrorMessage(error) };
+  const { data, error } = await supabase
+    .from('meeting_action_items')
+    .insert({
+      meeting_id: parsed.data.meetingId,
+      description: parsed.data.description,
+      responsible_member_id: parsed.data.responsibleMemberId ?? null,
+      team_id: parsed.data.teamId ?? null,
+      due_date: parsed.data.dueDate ?? null,
+    })
+    .select('id')
+    .maybeSingle();
+  if (error || !data) return { ok: false, error: safeErrorMessage(error, 'Could not add action item.') };
   revalidatePath(`/meetings/${parsed.data.meetingId}`);
   return { ok: true };
 }
@@ -349,10 +539,17 @@ export async function convertActionItemToTaskAction(
   actionItemId: string,
   meetingId: string
 ): Promise<ActionResult<{ taskId: string; taskCode: string; alreadyConverted: boolean }>> {
-  await requireActiveMember();
+  const auth = await requireActionMember();
+  if (!auth.ok) return { ok: false, error: auth.error };
+
+  const parsed = convertActionItemSchema.safeParse({ actionItemId, meetingId });
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid action item reference.' };
+  }
+
   const supabase = await createClient();
   const { data, error } = await supabase.rpc('convert_action_item_to_task', {
-    p_action_item_id: actionItemId,
+    p_action_item_id: parsed.data.actionItemId,
   });
 
   if (error) {
@@ -362,7 +559,7 @@ export async function convertActionItemToTaskAction(
   const row = Array.isArray(data) ? data[0] : data;
   if (!row) return { ok: false, error: 'Conversion returned no task.' };
 
-  revalidatePath(`/meetings/${meetingId}`);
+  revalidatePath(`/meetings/${parsed.data.meetingId}`);
   revalidatePath('/tasks');
   revalidatePath('/');
   return {
@@ -379,20 +576,34 @@ export async function convertActionItemToTaskAction(
 // Notifications
 // ------------------------------------------------------------------------------
 export async function markNotificationReadAction(notificationId: string): Promise<ActionResult> {
-  await requireActiveMember();
+  const auth = await requireActionMember();
+  if (!auth.ok) return { ok: false, error: auth.error };
+
+  const parsedId = uuidSchema.safeParse(notificationId);
+  if (!parsedId.success) {
+    return { ok: false, error: 'Invalid notification identifier.' };
+  }
+
   const supabase = await createClient();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('notifications')
     .update({ read_at: new Date().toISOString() })
-    .eq('id', notificationId);
-  if (error) return { ok: false, error: safeErrorMessage(error) };
+    .eq('id', parsedId.data)
+    .select('id')
+    .maybeSingle();
+
+  if (error || !data) {
+    return { ok: false, error: safeErrorMessage(error, 'Notification not found or access denied.') };
+  }
   revalidatePath('/notifications');
   revalidatePath('/');
   return { ok: true };
 }
 
 export async function markAllNotificationsReadAction(): Promise<ActionResult> {
-  await requireActiveMember();
+  const auth = await requireActionMember();
+  if (!auth.ok) return { ok: false, error: auth.error };
+
   const supabase = await createClient();
   const { error } = await supabase.rpc('mark_all_notifications_read');
   if (error) return { ok: false, error: safeErrorMessage(error) };
