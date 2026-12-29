@@ -13,14 +13,14 @@
 - Create initial commit (`chore: establish VEYRA Workspace handover baseline`) and tag (`v0.1.0-handover-baseline`).
 - Push to confirmed private `git@github-veyra:Veyra-work/Veyra-Workspace.git` repository.
 
-## Phase 1 & 1.1 — Security, RLS & Live Supabase Cloud Staging Verification *(Verified — Merge Blocked Pending Vercel Check)*
+## Phase 1 & 1.1 — Security, RLS & Live Supabase Cloud Staging Verification *(Complete — Merged & Tagged `v0.2.0-security-hardened`)*
 - Fixed **TD-01**–**TD-15** (except `TD-08` deferred to Phase 5) and **NEW-01**–**NEW-10** in code & migration `0004_phase1_security_hardening.sql`.
 - Executed Phase 1.1 against dedicated Supabase Cloud staging (`iikxkqtjupjmdvlypozy`, `ap-south-1`, zero Docker/local PG per `PD-01`):
   - Caught & fixed `NEW-11` (`meetings_select` `INSERT ... RETURNING` failure) via forward migration `0005_meetings_select_returning_fix.sql`.
   - **`36/36` live RLS/Auth/Storage/Realtime/RPC/cron checks PASSED** + **`11/11` `0005` strict isolation checks PASSED** + **`42/42` unit tests PASSED**.
-- **Pending gate:** Verify connected Vercel project targets `iikxkqtjupjmdvlypozy` only, then merge `feat/phase-1-security-hardening` into `main` and tag `v0.2.0-security-hardened`.
+- Owner manually confirmed dedicated VEYRA Vercel project targets `iikxkqtjupjmdvlypozy` exclusively; merged into `main` and tagged `v0.2.0-security-hardened` (preserving `v0.1.0-handover-baseline`).
 
-## Phase 2 — Staging Browser UAT, Live 2-Session Realtime & Cleanup *(Next — After Merge Gate)*
+## Phase 2 — Staging Browser UAT, Live 2-Session Realtime & Cleanup *(Next)*
 - Verify Vercel staging preview URL (`APP_EMAIL_MODE=test`, `EMAIL_ALLOWLIST=` empty, in-app notifications only per `PD-02`).
 - Run live 2-session Realtime Kanban sync, attachment upload/preview/signed-URL browser E2E, and suspended-user Realtime disconnect check.
 - Run 9-breakpoint (`320`–`1920` px) browser verification across all authenticated routes.
