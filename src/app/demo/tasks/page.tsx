@@ -13,50 +13,77 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
-import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { AlertTriangle, Calendar, Kanban, List, MessageSquare, Paperclip, Search } from 'lucide-react';
+import { AlertTriangle, Calendar, Kanban, List, MessageSquare, Paperclip, Search, X } from 'lucide-react';
 import { INITIAL_DEMO_TASKS, type DemoTask } from '@/lib/demo/sample-data';
 import { TASK_STATUSES } from '@/lib/constants';
-import { cn } from '@/lib/utils';
-import { LiquidGlass } from '@/components/ui/liquid-glass';
+import { formatPriority, formatShortDate } from '@/lib/format/labels';
+import { cn, getInitials } from '@/lib/utils';
 import { Badge, Input, PageHeader, Select } from '@/components/ui/primitives';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import type { TaskStatus } from '@/types/database';
 
 function DemoCard({ task, dragging = false }: { task: DemoTask; dragging?: boolean }) {
   return (
     <div
       className={cn(
-        'rounded-[14px] border bg-[#102A36]/90 p-3.5 transition-all',
-        task.isBlocked ? 'border-l-[3px] border-l-[#FFAC6B] border-[#FFAC6B]/30' : 'border-[#F4EFE3]/12',
-        dragging && 'scale-[1.03] rotate-[1.2deg] border-[#C9A96B]/65 shadow-[0_24px_48px_-14px_rgba(0,0,0,0.78)]'
+        'veyra-card-interactive rounded-[14px] p-3.5',
+        task.isBlocked && 'border-l-[3px] border-l-[#9A3B12]',
+        dragging && 'scale-[1.025] rotate-[1.2deg] shadow-[0_22px_44px_-14px_rgba(11,29,39,0.28)] ring-2 ring-[#C9A96B]/60'
       )}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[10px] text-[#9AA2A3]">{task.code}</span>
+        <span className="font-mono text-[11px] font-medium text-[#54666E]">{task.code}</span>
         <div className="flex items-center gap-1.5">
           {task.isBlocked ? (
             <Badge tone="blocked" className="px-2 py-0 text-[10px]">
               <AlertTriangle className="h-2.5 w-2.5" /> Blocked
             </Badge>
           ) : null}
-          <Badge tone={task.priority === 'urgent' ? 'overdue' : task.priority === 'high' ? 'warning' : 'info'} className="px-2 py-0 text-[10px] capitalize">
-            {task.priority}
+          <Badge
+            tone={task.priority === 'urgent' ? 'overdue' : task.priority === 'high' ? 'warning' : 'info'}
+            className="px-2 py-0 text-[10px]"
+          >
+            {formatPriority(task.priority)}
           </Badge>
         </div>
       </div>
-      <p className="mt-2 text-sm font-medium text-[#F4EFE3]">{task.title}</p>
+
+      <p className="mt-2 text-[13.5px] font-semibold leading-snug text-[#0B1D27]">{task.title}</p>
+
       {task.isBlocked && task.blockerReason ? (
-        <p className="mt-1.5 rounded-lg bg-[#C4521C]/15 px-2 py-1 text-[11px] text-[#FFAC6B]">
+        <p className="mt-2 rounded-lg bg-[#FDECE2] px-2.5 py-1.5 text-[11px] leading-snug text-[#9A3B12]">
           {task.blockerReason}
         </p>
       ) : null}
-      <div className="mt-3 flex items-center justify-between gap-2 text-[11px] text-[#9AA2A3]">
-        <span className="min-w-0 truncate">{task.ownerLabel}</span>
-        <span className="flex shrink-0 items-center gap-2 whitespace-nowrap tabular-nums">
-          <span className="inline-flex items-center gap-0.5"><MessageSquare className="h-3 w-3" />{task.commentsCount}</span>
-          <span className="inline-flex items-center gap-0.5"><Paperclip className="h-3 w-3" />{task.attachmentsCount}</span>
-          <span className="inline-flex items-center gap-0.5"><Calendar className="h-3 w-3" />{task.dueDate.slice(5)}</span>
+
+      <div className="mt-3 flex items-center justify-between gap-2 pt-2.5 border-t border-[#0B1D27]/6 text-[11px] text-[#54666E]">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#DCEBE7] text-[9px] font-bold text-[#143542]">
+            {getInitials(task.ownerLabel)}
+          </span>
+          <span className="truncate font-medium text-[#475A63]">{task.ownerLabel}</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-2.5 whitespace-nowrap tabular-nums">
+          <span className="inline-flex items-center gap-1" title="Comments">
+            <MessageSquare className="h-3 w-3" />
+            {task.commentsCount}
+          </span>
+          <span className="inline-flex items-center gap-1" title="Attachments">
+            <Paperclip className="h-3 w-3" />
+            {task.attachmentsCount}
+          </span>
+          <span className="inline-flex items-center gap-1 font-medium text-[#143542]">
+            <Calendar className="h-3 w-3" />
+            {formatShortDate(task.dueDate)}
+          </span>
         </span>
       </div>
     </div>
@@ -71,7 +98,7 @@ function SortableDemoCard({ task }: { task: DemoTask }) {
       style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.35 : 1 }}
       {...attributes}
       {...listeners}
-      className="cursor-grab active:cursor-grabbing rounded-[14px]"
+      className="cursor-grab active:cursor-grabbing rounded-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#143542]"
     >
       <DemoCard task={task} />
     </div>
@@ -84,17 +111,27 @@ function DemoColumn({ id, label, items }: { id: TaskStatus; label: string; items
     <div
       ref={setNodeRef}
       className={cn(
-        'flex min-h-[380px] min-w-[260px] flex-1 flex-col rounded-[20px] border bg-[#133443]/45 p-3',
-        isOver ? 'border-[#C9A96B]/60' : 'border-[#F4EFE3]/10'
+        'veyra-lane flex min-h-[360px] min-w-[260px] flex-1 flex-col rounded-[18px] p-3 transition-colors xl:min-w-0',
+        isOver && 'bg-[#DCEBE7]/80 ring-2 ring-[#143542]/25'
       )}
     >
       <div className="mb-3 flex items-center justify-between px-1">
-        <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[#F4EFE3]">{label}</span>
-        <span className="rounded-full bg-[#09171E]/80 px-2 py-0.5 text-[11px] text-[#C9A96B] tabular-nums">{items.length}</span>
+        <span className="text-xs font-bold tracking-[0.02em] text-[#143542]" style={{ fontFamily: 'var(--font-ui)' }}>
+          {label}
+        </span>
+        <span className="rounded-full bg-[#FCF9F2] px-2 py-0.5 text-[11px] font-semibold text-[#143542] tabular-nums shadow-xs">
+          {items.length}
+        </span>
       </div>
       <SortableContext items={items.map((t) => t.id)} strategy={verticalListSortingStrategy}>
         <div className="flex flex-1 flex-col gap-2.5">
-          {items.map((t) => <SortableDemoCard key={t.id} task={t} />)}
+          {items.length === 0 ? (
+            <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[#0B1D27]/12 p-4 text-xs text-[#54666E]">
+              Drop a task here
+            </div>
+          ) : (
+            items.map((t) => <SortableDemoCard key={t.id} task={t} />)
+          )}
         </div>
       </SortableContext>
     </div>
@@ -117,12 +154,13 @@ export default function DemoTasksPage() {
     () =>
       tasks.filter((t) => {
         if (team !== 'all' && t.teamSlug !== team) return false;
-        if (search.trim() && !`${t.title} ${t.code}`.toLowerCase().includes(search.toLowerCase())) return false;
+        if (search.trim() && !`${t.title} ${t.code} ${t.ownerLabel}`.toLowerCase().includes(search.toLowerCase())) return false;
         return true;
       }),
     [tasks, team, search]
   );
 
+  const hasFilters = Boolean(search.trim()) || team !== 'all';
   const activeTask = tasks.find((t) => t.id === activeId) ?? null;
 
   const onDragStart = (e: DragStartEvent) => setActiveId(String(e.active.id));
@@ -131,76 +169,135 @@ export default function DemoTasksPage() {
     if (!e.over) return;
     const draggedId = String(e.active.id);
     const overId = String(e.over.id);
-    const col = TASK_STATUSES.find((s) => s.id === overId);
-    const targetTask = tasks.find((t) => t.id === overId);
-    const nextStatus = col ? col.id : targetTask?.status;
-    if (!nextStatus) return;
-    setTasks((prev) => prev.map((t) => (t.id === draggedId ? { ...t, status: nextStatus } : t)));
+    if (draggedId === overId) return;
+
+    setTasks((prev) => {
+      const draggedIdx = prev.findIndex((t) => t.id === draggedId);
+      if (draggedIdx === -1) return prev;
+      const dragged = prev[draggedIdx]!;
+      const col = TASK_STATUSES.find((s) => s.id === overId);
+      if (col) {
+        if (dragged.status === col.id) return prev;
+        const next = [...prev];
+        next[draggedIdx] = { ...dragged, status: col.id };
+        return next;
+      }
+      const targetIdx = prev.findIndex((t) => t.id === overId);
+      if (targetIdx === -1) return prev;
+      const target = prev[targetIdx]!;
+      const updated = prev.map((t) => (t.id === draggedId ? { ...t, status: target.status } : t));
+      return arrayMove(updated, draggedIdx, targetIdx);
+    });
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader
-        eyebrow="Interactive Local State · Changes Reset on Refresh"
-        title="Task Board (Demo)"
-        description="Try dragging sample cards between To Do, In Progress, Review, and Done. Blocked is a separate condition."
+        title="Task Board"
+        description="Drag cards across lanes or use the list view. Local demo state resets on page reload."
         actions={
-          <div className="inline-flex rounded-full border border-[#F4EFE3]/15 bg-[#09171E]/80 p-1">
-            <button type="button" onClick={() => setView('board')} className={cn('inline-flex min-h-[34px] items-center gap-1 rounded-full px-3 text-xs cursor-pointer', view === 'board' ? 'bg-[#C9A96B] text-[#091319] font-medium' : 'text-[#C8C2B4]')}>
-              <Kanban className="h-3.5 w-3.5" /> Board
-            </button>
-            <button type="button" onClick={() => setView('list')} className={cn('inline-flex min-h-[34px] items-center gap-1 rounded-full px-3 text-xs cursor-pointer', view === 'list' ? 'bg-[#C9A96B] text-[#091319] font-medium' : 'text-[#C8C2B4]')}>
-              <List className="h-3.5 w-3.5" /> List
-            </button>
-          </div>
+          <SegmentedControl
+            layoutId="demo-tasks-view"
+            ariaLabel="Task view mode"
+            value={view}
+            onValueChange={setView}
+            options={[
+              { value: 'board', label: 'Board', icon: <Kanban className="h-3.5 w-3.5" /> },
+              { value: 'list', label: 'List', icon: <List className="h-3.5 w-3.5" /> },
+            ]}
+          />
         }
       />
 
-      <LiquidGlass preset="vessel" className="rounded-[18px] border border-[#F4EFE3]/12 p-3.5">
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-          <div className="relative sm:col-span-2">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9AA2A3]" />
-            <Input className="pl-9" placeholder="Search sample tasks…" value={search} onChange={(e) => setSearch(e.target.value)} />
-          </div>
-          <Select value={team} onChange={(e) => setTeam(e.target.value)}>
-            <option value="all">All teams</option>
-            <option value="tech-product">Tech & Product</option>
-            <option value="business-development">Business Development</option>
-            <option value="marketing">Marketing</option>
-          </Select>
+      {/* Single Floating Glass Filter Strip (no heavy nested boxes!) */}
+      <div className="veyra-lg-control flex flex-wrap items-center gap-2.5 rounded-2xl p-2.5">
+        <div className="relative min-w-[200px] flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#54666E]" />
+          <Input
+            className="min-h-[38px] border-0 bg-[#FCF9F2]/90 pl-9 shadow-none"
+            placeholder="Search tasks, codes, or people…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
         </div>
-      </LiquidGlass>
+        <Select
+          value={team}
+          onChange={(e) => setTeam(e.target.value)}
+          className="min-h-[38px] w-full border-0 bg-[#FCF9F2]/90 sm:w-[210px]"
+          aria-label="Filter by department"
+        >
+          <option value="all">All departments</option>
+          <option value="tech-product">Tech & Product</option>
+          <option value="business-development">Business Development</option>
+          <option value="marketing">Marketing</option>
+        </Select>
+        {hasFilters ? (
+          <button
+            type="button"
+            onClick={() => {
+              setSearch('');
+              setTeam('all');
+            }}
+            className="inline-flex min-h-[38px] items-center gap-1 rounded-xl px-3 text-xs font-semibold text-[#143542] hover:bg-[#DCEBE7] cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" /> Clear
+          </button>
+        ) : null}
+      </div>
 
       {view === 'board' ? (
         <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={onDragStart} onDragEnd={onDragEnd}>
-          <div className="flex gap-4 overflow-x-auto pb-3">
+          <div className="flex gap-3.5 overflow-x-auto pb-3 xl:grid xl:grid-cols-4 xl:overflow-x-visible">
             {TASK_STATUSES.map((col) => (
-              <DemoColumn key={col.id} id={col.id} label={col.label} items={filtered.filter((t) => t.status === col.id)} />
+              <DemoColumn
+                key={col.id}
+                id={col.id}
+                label={col.label}
+                items={filtered.filter((t) => t.status === col.id)}
+              />
             ))}
           </div>
-          <DragOverlay>{activeTask ? <div className="w-[260px]"><DemoCard task={activeTask} dragging /></div> : null}</DragOverlay>
+          <DragOverlay>
+            {activeTask ? (
+              <div className="w-[260px]">
+                <DemoCard task={activeTask} dragging />
+              </div>
+            ) : null}
+          </DragOverlay>
         </DndContext>
       ) : (
-        <LiquidGlass preset="vessel" className="rounded-[20px] border border-[#F4EFE3]/12 divide-y divide-[#F4EFE3]/10">
+        <div className="veyra-card divide-y divide-[#0B1D27]/7 rounded-[18px]">
           {filtered.map((t) => (
-            <div key={t.id} className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <p className="text-sm font-medium text-[#F4EFE3]"><span className="mr-2 font-mono text-xs text-[#9AA2A3]">{t.code}</span>{t.title}</p>
-                <p className="text-xs text-[#9AA2A3]">{t.teamName} · {t.ownerLabel}</p>
+            <div key={t.id} className="flex flex-col gap-2.5 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-xs font-medium text-[#54666E]">{t.code}</span>
+                  <span className="text-sm font-semibold text-[#0B1D27]">{t.title}</span>
+                  {t.isBlocked ? <Badge tone="blocked">Blocked</Badge> : null}
+                </div>
+                <p className="mt-0.5 text-xs text-[#54666E]">
+                  {t.teamName} · {t.ownerLabel} · Due {formatShortDate(t.dueDate)}
+                </p>
               </div>
-              <div className="flex items-center gap-2">
-                {t.isBlocked ? <Badge tone="blocked">Blocked</Badge> : null}
-                <Select
-                  value={t.status}
-                  onChange={(e) => setTasks((prev) => prev.map((x) => (x.id === t.id ? { ...x, status: e.target.value as TaskStatus } : x)))}
-                  className="min-h-[36px] w-[140px] py-1 text-xs"
-                >
-                  {TASK_STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-                </Select>
-              </div>
+              <Select
+                aria-label={`Status for ${t.code}`}
+                value={t.status}
+                onChange={(e) =>
+                  setTasks((prev) =>
+                    prev.map((x) => (x.id === t.id ? { ...x, status: e.target.value as TaskStatus } : x))
+                  )
+                }
+                className="min-h-[36px] w-full sm:w-[150px] py-1 text-xs"
+              >
+                {TASK_STATUSES.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.label}
+                  </option>
+                ))}
+              </Select>
             </div>
           ))}
-        </LiquidGlass>
+        </div>
       )}
     </div>
   );
