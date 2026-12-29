@@ -58,9 +58,36 @@ export async function fetchMemberDirectory(): Promise<MemberSummary[]> {
   });
 }
 
+export async function fetchAllMembersForOwner(): Promise<MemberSummary[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from('workspace_members')
+    .select('id, user_id, role, status, profiles!inner(full_name, display_name, email, title)')
+    .order('joined_at', { ascending: true });
+
+  return (data ?? []).map((row) => {
+    const p = unwrapOne(
+      row.profiles as
+        | { full_name: string; display_name: string | null; email: string; title: string | null }
+        | { full_name: string; display_name: string | null; email: string; title: string | null }[]
+    );
+    return {
+      memberId: row.id as string,
+      userId: row.user_id as string,
+      fullName: p?.full_name ?? 'Member',
+      displayName: p?.display_name ?? null,
+      email: p?.email ?? '',
+      title: p?.title ?? null,
+      role: row.role as MemberSummary['role'],
+      status: row.status as MemberSummary['status'],
+    };
+  });
+}
+
 export async function fetchTasksWithRelations(filters?: {
   ownerId?: string;
   teamId?: string;
+  includeArchived?: boolean;
 }): Promise<TaskWithRelations[]> {
   const supabase = await createClient();
   let query = supabase
@@ -75,6 +102,7 @@ export async function fetchTasksWithRelations(filters?: {
     )
     .order('position', { ascending: true });
 
+  if (!filters?.includeArchived) query = query.is('archived_at', null);
   if (filters?.ownerId) query = query.eq('owner_id', filters.ownerId);
   if (filters?.teamId) query = query.eq('team_id', filters.teamId);
 
@@ -256,19 +284,25 @@ export async function fetchTeamGoals(teamId: string): Promise<TeamGoalRow[]> {
   return (data ?? []) as TeamGoalRow[];
 }
 
-export async function fetchContentData(): Promise<{
+export async function fetchContentData(options?: {
+  includeArchived?: boolean;
+}): Promise<{
   accounts: ContentAccountRow[];
   items: ContentItemRow[];
 }> {
   const supabase = await createClient();
+  let itemsQuery = supabase
+    .from('content_items')
+    .select(
+      '*, content_accounts!inner(name, account_type), assignee:workspace_members(profiles(full_name, display_name))'
+    )
+    .order('scheduled_for', { ascending: true, nullsFirst: false });
+  if (!options?.includeArchived) {
+    itemsQuery = itemsQuery.is('archived_at', null);
+  }
   const [{ data: accounts }, { data: items }] = await Promise.all([
     supabase.from('content_accounts').select('*').order('name', { ascending: true }),
-    supabase
-      .from('content_items')
-      .select(
-        '*, content_accounts!inner(name, account_type), assignee:workspace_members(profiles(full_name, display_name))'
-      )
-      .order('scheduled_for', { ascending: true, nullsFirst: false }),
+    itemsQuery,
   ]);
 
   return {
@@ -336,12 +370,14 @@ export async function fetchWeeklyUpdates(weekStartDate?: string): Promise<Weekly
   });
 }
 
-export async function fetchMeetings(): Promise<MeetingRow[]> {
+export async function fetchMeetings(options?: { includeArchived?: boolean }): Promise<MeetingRow[]> {
   const supabase = await createClient();
-  const { data } = await supabase
+  let query = supabase
     .from('meetings')
     .select('*, teams(name)')
     .order('starts_at', { ascending: false });
+  if (!options?.includeArchived) query = query.is('archived_at', null);
+  const { data } = await query;
 
   return (data ?? []).map((m) => {
     const t = unwrapOne(m.teams as { name: string } | null);
@@ -356,6 +392,7 @@ export async function fetchMeetings(): Promise<MeetingRow[]> {
       agenda_md: m.agenda_md as string,
       notes_md: m.notes_md as string,
       decisions_md: m.decisions_md as string,
+      archived_at: (m.archived_at as string | null | undefined) ?? null,
       created_by: m.created_by as string | null,
       created_at: m.created_at as string,
       updated_at: m.updated_at as string,
@@ -408,6 +445,7 @@ export async function fetchMeetingDetail(meetingId: string): Promise<{
       agenda_md: m.agenda_md as string,
       notes_md: m.notes_md as string,
       decisions_md: m.decisions_md as string,
+      archived_at: (m.archived_at as string | null | undefined) ?? null,
       created_by: m.created_by as string | null,
       created_at: m.created_at as string,
       updated_at: m.updated_at as string,

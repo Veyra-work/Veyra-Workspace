@@ -14,12 +14,13 @@ export const metadata = {
 export default async function ContentPage({
   searchParams,
 }: {
-  searchParams: Promise<{ new?: string }>;
+  searchParams: Promise<{ new?: string; archived?: string }>;
 }) {
   const ctx = await requireActiveMember();
   const sp = await searchParams;
+  const showArchived = sp.archived === '1';
   const [{ accounts, items }, members] = await Promise.all([
-    fetchContentData(),
+    fetchContentData({ includeArchived: showArchived }),
     fetchMemberDirectory(),
   ]);
 
@@ -31,6 +32,7 @@ export default async function ContentPage({
       canEdit={canManageContent(ctx)}
       canManageAccounts={canManageContentAccounts(ctx)}
       timezone={ctx.timezone}
+      showArchived={showArchived}
       openNewOnLoad={sp.new === '1'}
     />
   );

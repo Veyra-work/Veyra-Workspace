@@ -5,7 +5,10 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { canManageTeam, requireActionMember, requireActiveMember } from '@/lib/auth/session';
 import {
+  archiveEntitySchema,
   createTaskSchema,
+  deleteTaskCommentSchema,
+  editTaskCommentSchema,
   taskCommentSchema,
   updateTaskAdminSchema,
   updateTaskMemberSchema,
@@ -44,6 +47,7 @@ export async function createTaskAction(
     .select('position')
     .eq('team_id', parsed.data.teamId)
     .eq('status', parsed.data.status)
+    .is('archived_at', null)
     .order('position', { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -250,6 +254,143 @@ export async function addTaskCommentAction(input: unknown): Promise<ActionResult
   });
 
   revalidatePath(`/tasks/${parsed.data.taskId}`);
+  return { ok: true };
+}
+
+export async function editTaskCommentAction(input: unknown): Promise<ActionResult> {
+  const auth = await requireActionMember();
+  if (!auth.ok) return { ok: false, error: auth.error };
+
+  const parsed = editTaskCommentSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid comment update.' };
+  }
+
+  const supabase = await createClient();
+  const { data: existing } = await supabase
+    .from('task_comments')
+    .select('id, author_id, deleted_at')
+    .eq('id', parsed.data.commentId)
+    .eq('task_id', parsed.data.taskId)
+    .maybeSingle();
+
+  if (!existing || existing.deleted_at) {
+    return { ok: false, error: 'Comment not found or already deleted.' };
+  }
+  if (existing.author_id !== auth.ctx.memberId && auth.ctx.role !== 'owner') {
+    return { ok: false, error: 'You can only edit your own comments.' };
+  }
+
+  const { data: updated, error } = await supabase
+    .from('task_comments')
+    .update({ body: parsed.data.body, edited_at: new Date().toISOString() })
+    .eq('id', parsed.data.commentId)
+    .eq('task_id', parsed.data.taskId)
+    .select('id')
+    .maybeSingle();
+
+  if (error || !updated) {
+    return { ok: false, error: safeErrorMessage(error, 'Could not edit comment.') };
+  }
+
+  await createAdminClient().from('task_activity').insert({
+    task_id: parsed.data.taskId,
+    actor_id: auth.ctx.memberId,
+    action: 'comment_edited',
+    metadata: { comment_id: parsed.data.commentId },
+  });
+
+  revalidatePath(`/tasks/${parsed.data.taskId}`);
+  return { ok: true };
+}
+
+export async function deleteTaskCommentAction(input: unknown): Promise<ActionResult> {
+  const auth = await requireActionMember();
+  if (!auth.ok) return { ok: false, error: auth.error };
+
+  const parsed = deleteTaskCommentSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid comment reference.' };
+  }
+
+  const supabase = await createClient();
+  const { data: existing } = await supabase
+    .from('task_comments')
+    .select('id, author_id, deleted_at')
+    .eq('id', parsed.data.commentId)
+    .eq('task_id', parsed.data.taskId)
+    .maybeSingle();
+
+  if (!existing || existing.deleted_at) {
+    return { ok: false, error: 'Comment not found or already deleted.' };
+  }
+  if (existing.author_id !== auth.ctx.memberId && auth.ctx.role !== 'owner') {
+    return { ok: false, error: 'You can only delete your own comments.' };
+  }
+
+  // Soft-delete preserves immutable audit trail
+  const { data: deleted, error } = await supabase
+    .from('task_comments')
+    .update({ deleted_at: new Date().toISOString() })
+    .eq('id', parsed.data.commentId)
+    .eq('task_id', parsed.data.taskId)
+    .select('id')
+    .maybeSingle();
+
+  if (error || !deleted) {
+    return { ok: false, error: safeErrorMessage(error, 'Could not delete comment.') };
+  }
+
+  await createAdminClient().from('task_activity').insert({
+    task_id: parsed.data.taskId,
+    actor_id: auth.ctx.memberId,
+    action: 'comment_deleted',
+    metadata: { comment_id: parsed.data.commentId },
+  });
+
+  revalidatePath(`/tasks/${parsed.data.taskId}`);
+  return { ok: true };
+}
+
+export async function setTaskArchivedAction(input: unknown): Promise<ActionResult> {
+  const auth = await requireActionMember();
+  if (!auth.ok) return { ok: false, error: auth.error };
+
+  const parsed = archiveEntitySchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid archive request.' };
+  }
+
+  const supabase = await createClient();
+  const { data: existing } = await supabase
+    .from('tasks')
+    .select('id, team_id')
+    .eq('id', parsed.data.id)
+    .maybeSingle();
+
+  if (!existing || !canManageTeam(auth.ctx, existing.team_id)) {
+    return { ok: false, error: 'Only the Workspace Owner or Team Head may archive or restore tasks.' };
+  }
+
+  const { data: updated, error } = await supabase
+    .from('tasks')
+    .update({
+      archived_at: parsed.data.archived ? new Date().toISOString() : null,
+      archived_by: parsed.data.archived ? auth.ctx.memberId : null,
+    })
+    .eq('id', parsed.data.id)
+    .select('id')
+    .maybeSingle();
+
+  if (error || !updated) {
+    return { ok: false, error: safeErrorMessage(error, 'Could not update task archive status.') };
+  }
+
+  revalidatePath('/');
+  revalidatePath('/tasks');
+  revalidatePath(`/tasks/${parsed.data.id}`);
+  revalidatePath('/my-tasks');
+  revalidatePath('/teams');
   return { ok: true };
 }
 

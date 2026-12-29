@@ -21,6 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import { VeyraLogo } from '@/components/brand/veyra-logo';
+import { useDemoWorkspace } from '@/components/features/demo/demo-context';
 import { LiquidGlass } from '@/components/ui/liquid-glass';
 import { cn } from '@/lib/utils';
 
@@ -37,6 +38,7 @@ const DEMO_NAV = [
 
 export function DemoShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { unreadCount } = useDemoWorkspace();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [prevPath, setPrevPath] = useState(pathname);
@@ -114,6 +116,11 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
                   )}
                 />
                 {!collapsed ? <span className="relative z-10 truncate">{item.label}</span> : null}
+                {!collapsed && item.href === '/demo/notifications' && unreadCount > 0 ? (
+                  <span className="relative z-10 ml-auto inline-flex min-w-[20px] items-center justify-center rounded-full bg-[#C9A96B] px-1.5 py-0.5 text-[10px] font-bold text-[#0B1D27] tabular-nums">
+                    {unreadCount}
+                  </span>
+                ) : null}
               </Link>
             );
           })}

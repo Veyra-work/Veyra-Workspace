@@ -38,7 +38,7 @@ import { createClient } from '@/lib/supabase/client';
 import { createTaskAction, updateTaskAction } from '@/app/actions/tasks';
 import { TASK_PRIORITIES, TASK_STATUSES } from '@/lib/constants';
 import { formatPriority, formatTaskStatus } from '@/lib/format/labels';
-import { formatReadableDate, isOverdue } from '@/lib/timezone';
+import { formatReadableDate, isDueThisWeek, isOverdue } from '@/lib/timezone';
 import { cn, getInitials } from '@/lib/utils';
 import {
   Badge,
@@ -94,6 +94,11 @@ function KanbanCardBody({
       <div className="flex flex-wrap items-center justify-between gap-1.5">
         <span className="shrink-0 whitespace-nowrap font-mono text-[11px] font-medium text-[#54666E]">{task.task_code}</span>
         <div className="flex shrink-0 items-center gap-1">
+          {task.archived_at ? (
+            <Badge tone="neutral" className="px-2 py-0 text-[10px]">
+              Archived
+            </Badge>
+          ) : null}
           {task.is_blocked ? (
             <Badge tone="blocked" className="px-2 py-0 text-[10px]">
               <AlertTriangle className="h-2.5 w-2.5" />
@@ -284,6 +289,7 @@ export function TaskBoardClient({
   headTeamIds,
   timezone,
   defaultFilter,
+  showArchived = false,
   openNewOnLoad = false,
   pageTitle = 'Task Board',
 }: {
@@ -295,6 +301,7 @@ export function TaskBoardClient({
   headTeamIds: string[];
   timezone: string;
   defaultFilter?: string;
+  showArchived?: boolean;
   openNewOnLoad?: boolean;
   pageTitle?: string;
   eyebrow?: string;
@@ -407,6 +414,7 @@ export function TaskBoardClient({
         if (priorityFilter !== 'all' && t.priority !== priorityFilter) return false;
         if (conditionFilter === 'blocked' && !t.is_blocked) return false;
         if (conditionFilter === 'overdue' && !isOverdue(t.due_date, t.status, timezone)) return false;
+        if (conditionFilter === 'week' && !isDueThisWeek(t.due_date, timezone)) return false;
         return true;
       })
       .sort((a, b) => a.position - b.position);
@@ -537,6 +545,14 @@ export function TaskBoardClient({
                 { value: 'list', label: 'List', icon: <List className="h-3.5 w-3.5" /> },
               ]}
             />
+            {pageTitle === 'Task Board' ? (
+              <Link
+                href={showArchived ? '/tasks' : '/tasks?archived=1'}
+                className="veyra-lg-control inline-flex min-h-[38px] items-center rounded-full px-3 text-xs font-medium text-[#143542] hover:bg-[#DCEBE7]"
+              >
+                {showArchived ? 'Hide archived' : 'Archived'}
+              </Link>
+            ) : null}
             {canCreate ? (
               <Button size="md" onClick={() => setCreateOpen(true)}>
                 <Plus className="h-4 w-4" />
@@ -619,6 +635,7 @@ export function TaskBoardClient({
               className="min-h-[38px] border-0 bg-[#FCF9F2]/90 flex-1"
             >
               <option value="all">Any state</option>
+              <option value="week">Due this week</option>
               <option value="blocked">Blocked</option>
               <option value="overdue">Overdue</option>
             </Select>

@@ -1,3 +1,5 @@
+'use client';
+
 import React from 'react';
 import Link from 'next/link';
 import {
@@ -10,30 +12,26 @@ import {
   Users,
   Video,
 } from 'lucide-react';
-import {
-  DEMO_ANNOUNCEMENTS,
-  DEMO_MEETINGS,
-  DEMO_TEAMS,
-  INITIAL_DEMO_TASKS,
-} from '@/lib/demo/sample-data';
+import { DEMO_ANNOUNCEMENTS, DEMO_TEAMS } from '@/lib/demo/sample-data';
+import { useDemoWorkspace } from '@/components/features/demo/demo-context';
 import { formatShortDate, formatTaskStatus } from '@/lib/format/labels';
 import { DashboardPulseCanvas } from '@/components/three/lazy-scenes';
 import { Badge, Button } from '@/components/ui/primitives';
 
 export default function DemoHomePage() {
-  const total = INITIAL_DEMO_TASKS.length;
-  const done = INITIAL_DEMO_TASKS.filter((t) => t.status === 'done').length;
-  const blocked = INITIAL_DEMO_TASKS.filter((t) => t.isBlocked).length;
+  const { tasks, meetings } = useDemoWorkspace();
+  const total = tasks.length;
+  const done = tasks.filter((t) => t.status === 'done').length;
+  const blocked = tasks.filter((t) => t.isBlocked).length;
   const active = total - done;
   const ratio = total > 0 ? done / total : 0;
 
-  // Derive KPI counts honestly from sample tasks relative to Dec 29, 2026 preview window (TD-23 fix)
   const previewToday = '2026-12-29';
   const weekEnd = '2027-01-05';
-  const dueThisWeek = INITIAL_DEMO_TASKS.filter(
+  const dueThisWeek = tasks.filter(
     (t) => t.status !== 'done' && t.dueDate >= previewToday && t.dueDate <= weekEnd
   ).length;
-  const overdue = INITIAL_DEMO_TASKS.filter(
+  const overdue = tasks.filter(
     (t) => t.status !== 'done' && t.dueDate < previewToday
   ).length;
 
@@ -118,7 +116,7 @@ export default function DemoHomePage() {
               </Link>
             </div>
             <div className="divide-y divide-[#0B1D27]/7">
-              {INITIAL_DEMO_TASKS.slice(0, 4).map((tk) => (
+              {tasks.slice(0, 4).map((tk) => (
                 <Link
                   key={tk.id}
                   href="/demo/tasks"
@@ -172,7 +170,7 @@ export default function DemoHomePage() {
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               {DEMO_TEAMS.map((t) => {
-                const tTasks = INITIAL_DEMO_TASKS.filter((x) => x.teamSlug === t.slug);
+                const tTasks = tasks.filter((x) => x.teamSlug === t.slug);
                 const tDone = tTasks.filter((x) => x.status === 'done').length;
                 const pct = Math.round((tDone / Math.max(1, tTasks.length)) * 100);
                 return (
@@ -215,15 +213,15 @@ export default function DemoHomePage() {
                 All
               </Link>
             </div>
-            {DEMO_MEETINGS[0] ? (
+            {meetings[0] ? (
               <Link
                 href="/demo/meetings"
                 className="block rounded-xl bg-[#EAE3D3]/55 p-3.5 transition-colors hover:bg-[#DCEBE7]/65"
               >
-                <p className="text-sm font-semibold text-[#0B1D27]">{DEMO_MEETINGS[0].title}</p>
-                <p className="mt-1 text-xs text-[#475A63]">{DEMO_MEETINGS[0].whenLabel}</p>
+                <p className="text-sm font-semibold text-[#0B1D27]">{meetings[0].title}</p>
+                <p className="mt-1 text-xs text-[#475A63]">{meetings[0].whenLabel}</p>
                 <p className="mt-1.5 text-[11px] font-medium text-[#143542]">
-                  {DEMO_MEETINGS[0].actionItems.length} action items
+                  {meetings[0].actionItems.length} action items
                 </p>
               </Link>
             ) : null}

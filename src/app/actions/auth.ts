@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getServerEnv, isSupabaseConfigured } from '@/lib/env';
-import { inviteAcceptSchema, loginSchema, magicLinkSchema } from '@/lib/validation/schemas';
+import { inviteAcceptSchema, loginSchema, magicLinkSchema, resetPasswordSchema } from '@/lib/validation/schemas';
 import { recordAuditLog } from '@/lib/audit';
 
 export interface ActionResult<T = undefined> {
@@ -59,7 +59,9 @@ export async function signInWithPasswordAction(input: unknown): Promise<ActionRe
   return { ok: true, data: { redirectTo: '/' } };
 }
 
-export async function sendMagicLinkAction(input: unknown): Promise<ActionResult> {
+export async function sendMagicLinkAction(
+  input: unknown
+): Promise<ActionResult<{ emailDeliveryConfigured: boolean }>> {
   if (!isSupabaseConfigured()) {
     return { ok: false, error: 'Workspace backend is not configured yet.' };
   }
@@ -69,9 +71,21 @@ export async function sendMagicLinkAction(input: unknown): Promise<ActionResult>
     return { ok: false, error: parsed.error.issues[0]?.message ?? 'Enter a valid email.' };
   }
 
+  const env = getServerEnv();
+  const emailDeliveryConfigured =
+    env.APP_EMAIL_MODE === 'production' && Boolean(env.RESEND_API_KEY && env.RESEND_FROM_EMAIL);
+
+  if (!emailDeliveryConfigured) {
+    // Be completely honest under PD-02: never pretend an email was dispatched when email is disabled
+    return {
+      ok: true,
+      data: { emailDeliveryConfigured: false },
+    };
+  }
+
   // Always return a calm generic message to prevent member email enumeration
   const supabase = await createClient();
-  const appUrl = getServerEnv().NEXT_PUBLIC_APP_URL.replace(/\/$/, '');
+  const appUrl = env.NEXT_PUBLIC_APP_URL.replace(/\/$/, '');
 
   await supabase.auth.signInWithOtp({
     email: parsed.data.email.toLowerCase(),
@@ -81,6 +95,31 @@ export async function sendMagicLinkAction(input: unknown): Promise<ActionResult>
     },
   });
 
+  return { ok: true, data: { emailDeliveryConfigured: true } };
+}
+
+export async function updateOwnPasswordAction(input: unknown): Promise<ActionResult> {
+  if (!isSupabaseConfigured()) {
+    return { ok: false, error: 'Workspace backend is not configured yet.' };
+  }
+
+  const parsed = resetPasswordSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid password.' };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { ok: false, error: 'Recovery session expired. Ask the Workspace Owner for a new link.' };
+  }
+
+  const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
+  if (error) {
+    return { ok: false, error: 'Unable to update password. Please try again.' };
+  }
   return { ok: true };
 }
 

@@ -216,3 +216,31 @@ CREATE TYPE delivery_status AS ENUM ('queued', 'sent', 'failed', 'suppressed_dev
    - Inserts `tasks` row with `source_meeting_id` & `source_action_item_id`, updates `meeting_action_items.converted_task_id`, logs `task_activity`, and returns new `task_id`.
 4. **Immutable Task Activity Trigger:** Automatically logs creation, status transitions, block/unblock (capturing reason even after unblocking!), and reassignment.
 5. **Prevent Owner Lockout Trigger:** Rejects downgrading/removing/suspending the *last active* `workspace_members` row with `role = 'owner'`.
+
+---
+
+## 5. Forward Migrations `0004` – `0006` (Security Hardening & Recoverable Archiving)
+
+### Migration `0004_phase1_security_hardening.sql` *(Applied & Live-Verified on Staging)*
+- Added `public.attachment_upload_intents` (`id`, `entity_type`, `entity_id`, `uploaded_by`, `storage_path UNIQUE`, `file_name`, `mime_type`, `size_bytes`, `status`, `expires_at`, `registered_attachment_id`) with RLS SELECT-only (owner or uploader) and zero direct client mutations.
+- Restricted `storage.objects` SELECT policy to **registered** `task_attachments` rows only (unregistered pending uploads cannot be downloaded).
+- Added `invitations_head_teams_subset_chk` CHECK constraint.
+- Added immutability & cross-team write-guard triggers on `tasks`, `task_comments`, `meetings`, `content_items`, `weekly_updates`, `profiles`, and `team_goals`.
+- Hardened `convert_action_item_to_task` to require the assigned member to be an active member of the target department.
+- Enforced least-privilege `REVOKE`/`GRANT` on all `SECURITY DEFINER` helpers, RPCs, and trigger functions.
+
+### Migration `0005_meetings_select_returning_fix.sql` *(Applied & Live-Verified on Staging)*
+- Added `public.is_meeting_participant(p_meeting_id uuid)` `SECURITY DEFINER` helper.
+- Updated `meetings_select` policy to inspect the row's columns directly (plus explicit `is_active_member()` guard), fixing PostgreSQL `INSERT ... RETURNING` failures caused by calling `STABLE` `can_view_meeting(id)` on new rows.
+
+### Migration `0006_final_completion.sql` *(Applied & Live-Verified on Staging — `32/32` E2E PASS)*
+- Added nullable recoverable archive columns + partial indexes to:
+  - `public.tasks`: `archived_at timestamptz`, `archived_by uuid REFERENCES workspace_members(id)` (`tasks_active_team_status_pos_idx`, `tasks_archived_at_idx`)
+  - `public.content_items`: `archived_at timestamptz`, `archived_by uuid REFERENCES workspace_members(id)` (`content_items_active_scheduled_idx`)
+  - `public.meetings`: `archived_at timestamptz`, `archived_by uuid REFERENCES workspace_members(id)` (`meetings_active_starts_at_idx`)
+- Updated `enforce_task_write_guards()` so only Owners / Team Heads may archive or restore tasks (auto-manages `archived_by`).
+- Extended `log_task_activity_trigger()` to record `archived` and `restored` events.
+- Updated `enforce_content_item_guards()` so only Owners / Marketing Heads may archive or restore content items.
+- Updated `enforce_meeting_write_guards()` to auto-manage `archived_by`.
+- Updated `convert_action_item_to_task()` to reject converting action items from archived meetings and compute next position from non-archived tasks only.
+- **Rollback Safety:** Additive columns and partial indexes only — zero existing rows are deleted or mutated. Older commits continue running safely against `0006`.

@@ -191,15 +191,17 @@ export async function inviteMemberAction(
     });
 
     revalidatePath('/settings');
-    // TD-13 / Decision D-06: Surface one-time link ONLY in non-production when dev filter suppressed email
-    const surfaceDevLink =
-      env.APP_EMAIL_MODE !== 'production' && emailRes.status === 'suppressed_dev_filter';
+    // Under PD-02 (APP_EMAIL_MODE='test', no external email provider configured) or dev filter,
+    // surface the short-lived one-time invitation link ONLY to the authenticated Workspace Owner.
+    // Preserves TD-13: never expose inviteUrl when APP_EMAIL_MODE === 'production'.
+    const surfaceManualLink =
+      env.APP_EMAIL_MODE !== 'production' && emailRes.status !== 'sent';
 
     return {
       ok: true,
       data: {
         emailStatus: emailRes.status,
-        inviteUrl: surfaceDevLink ? inviteUrl : undefined,
+        inviteUrl: surfaceManualLink ? inviteUrl : undefined,
       },
     };
   } catch (err) {
@@ -390,6 +392,68 @@ export async function setMemberTeamAssignmentAction(input: {
     revalidatePath('/teams');
     revalidatePath('/settings');
     return { ok: true };
+  } catch (err) {
+    return { ok: false, error: safeErrorMessage(err) };
+  }
+}
+
+/**
+ * Generates a short-lived one-time Supabase password recovery link for an active member.
+ * Strictly Owner-only. Never logs or stores the generated link in audit_logs.
+ */
+export async function generatePasswordResetLinkAction(
+  memberId: string
+): Promise<ActionResult<{ resetUrl: string }>> {
+  try {
+    const auth = await requireActionOwner();
+    if (!auth.ok) return { ok: false, error: auth.error };
+
+    const parsedId = uuidSchema.safeParse(memberId);
+    if (!parsedId.success) {
+      return { ok: false, error: 'Invalid member identifier.' };
+    }
+
+    const admin = createAdminClient();
+    const env = getServerEnv();
+    const { data: member } = await admin
+      .from('workspace_members')
+      .select('id, status, profiles!inner(email)')
+      .eq('id', parsedId.data)
+      .maybeSingle();
+
+    if (!member || member.status !== 'active') {
+      return { ok: false, error: 'Only active workspace members can receive a recovery link.' };
+    }
+
+    const prof = Array.isArray(member.profiles) ? member.profiles[0] : member.profiles;
+    const email = (prof as { email?: string } | undefined)?.email;
+    if (!email) {
+      return { ok: false, error: 'Member email address not found.' };
+    }
+
+    const appUrl = env.NEXT_PUBLIC_APP_URL.replace(/\/$/, '');
+    const { data, error } = await admin.auth.admin.generateLink({
+      type: 'recovery',
+      email,
+      options: {
+        redirectTo: `${appUrl}/api/auth/callback?next=/forgot-password%3Fmode%3Dreset`,
+      },
+    });
+
+    if (error || !data?.properties?.action_link) {
+      return { ok: false, error: safeErrorMessage(error, 'Could not generate recovery link.') };
+    }
+
+    await recordAuditLog({
+      actorId: auth.ctx.memberId,
+      actorUserId: auth.ctx.userId,
+      action: 'auth.recovery_link_generated',
+      targetTable: 'workspace_members',
+      targetId: parsedId.data,
+      afterData: { member_id: parsedId.data },
+    });
+
+    return { ok: true, data: { resetUrl: data.properties.action_link } };
   } catch (err) {
     return { ok: false, error: safeErrorMessage(err) };
   }

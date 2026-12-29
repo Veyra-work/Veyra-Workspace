@@ -1,31 +1,21 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
+import Link from 'next/link';
 import { CheckCircle2, Plus } from 'lucide-react';
-import { DEMO_MEETINGS, INITIAL_DEMO_TASKS } from '@/lib/demo/sample-data';
+import { useDemoWorkspace } from '@/components/features/demo/demo-context';
 import { formatShortDate } from '@/lib/format/labels';
 import { Badge, Button, PageHeader } from '@/components/ui/primitives';
 
 export default function DemoMeetingsPage() {
-  const [convertedIds, setConvertedIds] = useState<Record<string, string>>({
-    'dai-1': 'DEMO-102',
-  });
-  const meeting = DEMO_MEETINGS[0]!;
-
-  // Generate next sequential demo code dynamically instead of hardcoding DEMO-107 (TD-23 fix)
-  const nextDemoCode = () => {
-    const existingNums = [
-      ...INITIAL_DEMO_TASKS.map((t) => Number(t.code.replace(/\D+/g, '')) || 0),
-      ...Object.values(convertedIds).map((c) => Number(c.replace(/\D+/g, '')) || 0),
-    ];
-    return `DEMO-${Math.max(100, ...existingNums) + 1}`;
-  };
+  const { meetings, convertActionItem } = useDemoWorkspace();
+  const meeting = meetings[0]!;
 
   return (
     <div className="space-y-5">
       <PageHeader
         title="Meetings"
-        description="Structured agendas, decisions, and duplicate-safe conversion from action items into tasks."
+        description="Structured agendas, decisions, and duplicate-safe conversion from action items into live demo tasks."
       />
 
       <article className="veyra-card rounded-[20px] p-5 sm:p-6">
@@ -40,7 +30,6 @@ export default function DemoMeetingsPage() {
           {meeting.title}
         </h2>
 
-        {/* Clean 2-column split using subtle hairline & cream wash (zero 3-level nested borders!) */}
         <div className="mt-5 grid grid-cols-1 gap-6 border-t border-[#0B1D27]/8 pt-5 lg:grid-cols-12">
           <div className="space-y-5 lg:col-span-6">
             <div>
@@ -64,32 +53,29 @@ export default function DemoMeetingsPage() {
               Action Items
             </h3>
             <div className="mt-2 divide-y divide-[#0B1D27]/8 rounded-2xl bg-[#EAE3D3]/45 px-4">
-              {meeting.actionItems.map((item) => {
-                const code = convertedIds[item.id];
-                return (
-                  <div key={item.id} className="py-4 space-y-2">
-                    <p className="text-sm font-medium text-[#0B1D27]">{item.description}</p>
-                    <p className="text-xs text-[#54666E]">
-                      {item.ownerLabel} · {item.teamName} · Due {formatShortDate(item.dueDate)}
-                    </p>
-                    {code ? (
+              {meeting.actionItems.map((item) => (
+                <div key={item.id} className="py-4 space-y-2">
+                  <p className="text-sm font-medium text-[#0B1D27]">{item.description}</p>
+                  <p className="text-xs text-[#54666E]">
+                    {item.ownerLabel} · {item.teamName} · Due {formatShortDate(item.dueDate)}
+                  </p>
+                  {item.convertedCode ? (
+                    <Link href="/demo/tasks" className="inline-block">
                       <Badge tone="success">
-                        <CheckCircle2 className="h-3.5 w-3.5" /> Linked {code}
+                        <CheckCircle2 className="h-3.5 w-3.5" /> Linked {item.convertedCode} (view board)
                       </Badge>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="teal"
-                        onClick={() =>
-                          setConvertedIds((p) => ({ ...p, [item.id]: nextDemoCode() }))
-                        }
-                      >
-                        <Plus className="h-3.5 w-3.5" /> Convert to task
-                      </Button>
-                    )}
-                  </div>
-                );
-              })}
+                    </Link>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="teal"
+                      onClick={() => convertActionItem(meeting.id, item.id)}
+                    >
+                      <Plus className="h-3.5 w-3.5" /> Convert to task
+                    </Button>
+                  )}
+                </div>
+              ))}
             </div>
           </div>
         </div>

@@ -29,8 +29,10 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { NAV_ITEMS, ROLE_LABELS } from '@/lib/constants';
 import { cn, getInitials } from '@/lib/utils';
 import { signOutAction } from '@/app/actions/auth';
+import { searchWorkspaceAction, type SearchResultItem } from '@/app/actions/search';
 import { updateSidebarPrefAction } from '@/app/actions/settings';
 import { markAllNotificationsReadAction, markNotificationReadAction } from '@/app/actions/workspace';
+import { createClient } from '@/lib/supabase/client';
 import type { AuthenticatedMemberContext, NotificationRow } from '@/types/database';
 
 const ICON_MAP = {
@@ -63,6 +65,8 @@ export function WorkspaceShell({
   const [notifOpen, setNotifOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdQuery, setCmdQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<SearchResultItem[]>([]);
+  const [searching, setSearching] = useState(false);
   const [unreadReadDelta, setUnreadReadDelta] = useState(0);
   const [prevUnreadProp, setPrevUnreadProp] = useState(unreadCount);
   const [prevPathname, setPrevPathname] = useState(pathname);
@@ -79,6 +83,51 @@ export function WorkspaceShell({
   }
 
   const localUnread = Math.max(0, unreadCount - unreadReadDelta);
+
+  // Debounced RLS-enforced workspace search across Tasks, Teams, Members, Content & Meetings
+  useEffect(() => {
+    const q = cmdQuery.trim();
+    if (!cmdOpen || q.length < 2) return;
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      if (cancelled) return;
+      setSearching(true);
+      try {
+        const res = await searchWorkspaceAction(q);
+        if (!cancelled && res.ok) setSearchResults(res.results);
+      } finally {
+        if (!cancelled) setSearching(false);
+      }
+    }, 200);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [cmdOpen, cmdQuery]);
+
+  // Lightweight Supabase Realtime listener for authorized notification updates
+  useEffect(() => {
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return;
+    const supabase = createClient();
+    const channel = supabase
+      .channel(`veyra-notifs-${ctx.memberId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'notifications',
+          filter: `recipient_id=eq.${ctx.memberId}`,
+        },
+        () => {
+          router.refresh();
+        }
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [ctx.memberId, router]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -520,7 +569,7 @@ export function WorkspaceShell({
             <Search className="h-4 w-4 text-[#143542]" />
             <input
               autoFocus
-              placeholder="Jump to workspace section…"
+              placeholder="Search tasks, teams, members, content, meetings…"
               value={cmdQuery}
               onChange={(e) => setCmdQuery(e.target.value)}
               className="w-full bg-transparent text-sm text-[#0B1D27] placeholder:text-[#54666E] focus:outline-none"
@@ -533,7 +582,39 @@ export function WorkspaceShell({
               Esc
             </button>
           </div>
-          <div className="mt-2 max-h-[280px] space-y-0.5 overflow-y-auto">
+          <div className="mt-2 max-h-[340px] space-y-1 overflow-y-auto">
+            {cmdQuery.trim().length >= 2 ? (
+              <div className="space-y-0.5 pb-2 border-b border-[#0B1D27]/8">
+                <p className="px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7A5C27]">
+                  {searching ? 'Searching workspace…' : 'Authorised results'}
+                </p>
+                {!searching && searchResults.length === 0 ? (
+                  <p className="px-3 py-2 text-xs text-[#54666E]">No matching records found.</p>
+                ) : (
+                  searchResults.map((r) => (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => {
+                        setCmdOpen(false);
+                        setCmdQuery('');
+                        router.push(r.href);
+                      }}
+                      className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left transition-colors hover:bg-[#DCEBE7]/70 cursor-pointer"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-[#0B1D27]">{r.title}</p>
+                        <p className="truncate text-[11px] text-[#54666E]">{r.subtitle}</p>
+                      </div>
+                      <Badge tone="neutral" className="shrink-0 capitalize">{r.entity}</Badge>
+                    </button>
+                  ))
+                )}
+              </div>
+            ) : null}
+            <p className="px-3 pt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#54666E]">
+              Navigation
+            </p>
             {filteredCmdItems.map((item) => {
               const Icon = ICON_MAP[item.icon];
               return (
@@ -545,7 +626,7 @@ export function WorkspaceShell({
                     setCmdQuery('');
                     router.push(item.href);
                   }}
-                  className="flex w-full min-h-[42px] items-center gap-3 rounded-xl px-3 text-sm font-medium text-[#0B1D27] transition-colors hover:bg-[#DCEBE7]/70 cursor-pointer"
+                  className="flex w-full min-h-[40px] items-center gap-3 rounded-xl px-3 text-sm font-medium text-[#0B1D27] transition-colors hover:bg-[#DCEBE7]/70 cursor-pointer"
                 >
                   <Icon className="h-4 w-4 text-[#143542]" />
                   <span>{item.label}</span>

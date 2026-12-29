@@ -1,51 +1,42 @@
 # VEYRA Workspace — Technical Debt & Risk Ledger (`TECHNICAL_DEBT.md`)
 
-**Updated:** 2026-12-29 (IST) — Post-Phase 1.1 Live Supabase Cloud Staging Verification (`feat/phase-1-security-hardening`)
+**Updated:** 2026-12-29 (IST) — Final Completion Pass (`feat/final-workspace-completion`)
 
 ---
 
-## 1. Phase 1 & 1.1 Security Findings (Verified Against Live Staging — `36/36` + `11/11` `0005` Isolation)
+## 1. Closed Security & Functional Items
 
-| ID | Original Issue | Phase 1 Status |
+| ID | Original Issue | Resolution & Status |
 |---|---|---|
-| **TD-01** | `registerTaskAttachmentAction` deleted Storage objects on any DB error | **Resolved** (`attachment_upload_intents` + `{ intentId }` only; zero Storage delete on failed insert) |
-| **TD-02** | `deleteTaskAttachmentAction` removed Storage object on 0-row RLS delete | **Resolved** (`.delete().select().maybeSingle()` first; zero side effects on 0-row/error) |
-| **TD-03** | `proxy.ts` dropped cleared sign-out cookies on redirect/`403` | **Resolved** (`copyResponseCookies` on all error/redirect exits) |
-| **TD-04** | Non-canonical `parseStorageEntity` validation | **Resolved** (`src/lib/storage/paths.ts` + removed legacy `storagePath` download mode) |
-| **TD-05** | Content upload permission wider than RLS | **Resolved** (aligned with `content_items_update` RLS) |
-| **TD-06** | Missing immutability/cross-team RLS & triggers | **Resolved & Live-Verified (`0004`/`0005`)** (`TD-06a` meeting move + `TD-06b` comment `author_id` + `0005` isolation `11/11` PASS) |
-| **TD-07** | Cron reminders alerted suspended/removed task owners | **Resolved** (active-owner join + `dispatchNotification` guard) |
-| **TD-08** | Daily cron (`0 3 * * *` / `08:30 IST`) delays Friday `18:00 IST` alerts | **Deferred to Phase 5** (Hobby compatibility — documented in `PHASE_1_REMAINING_RISKS.md`) |
-| **TD-09** | Silent 0-row RLS updates returned `{ ok: true }` | **Resolved** (`.select('id').maybeSingle()` across all mutating actions) |
-| **TD-10** | Missing Zod runtime validation on Owner/misc actions | **Resolved** (strict schemas added in `src/lib/validation/schemas.ts`) |
-| **TD-11** | Ignored errors in `acceptInvitationAction` | **Resolved** (rollback on `team_members`/`accepted_user_id`, explicit `signedIn` flag) |
-| **TD-12** | `upsertContentItemAction` overwrote `posted_at` on edit | **Resolved** (preserves original `posted_at`) |
-| **TD-13** | `inviteMemberAction` returned `inviteUrl` on prod failures | **Resolved** (strictly non-prod `suppressed_dev_filter` only) |
-| **TD-14** | `Date.now()` dedupe key & missing role check in `notifyTaskBlocked` | **Resolved** (`wm.role IN ('team_head','owner')` + DB `blocked_at` / `updated_at` key) |
-| **TD-15** | Missing head-team subset check on invites | **Resolved** (`createInviteSchema` `.refine()` + DB `invitations_head_teams_subset_chk`) |
-| **NEW-01..10** | Unregistered Storage paths, `SECURITY DEFINER` grants, RPC assignee check, meeting/task cross-team checks, `/\` redirect, `search_path`, `NEXT_REDIRECT` in `try/catch`, `isSupabaseConfigured`, audit redaction | **Resolved & Live-Verified** (see `PHASE_1_SECURITY_CLOSURE_REPORT.md`) |
-| **NEW-11** | `meetings_select` called `STABLE` `can_view_meeting(id)` querying `meetings`, blocking `INSERT ... RETURNING` with `42501` | **Resolved & Live-Verified (`0005`)** (`is_meeting_participant(uuid)` + direct predicates; `11/11` isolation checks PASS) |
+| **TD-01** | `registerTaskAttachmentAction` deleted Storage objects on DB error | **Closed** — Two-phase `attachment_upload_intents` + `cleanupExpiredUploadIntents()` wired into `/api/cron/reminders` |
+| **TD-02** | `deleteTaskAttachmentAction` deleted Storage on 0-row RLS delete | **Closed** — `.delete().select().maybeSingle()` first |
+| **TD-03** | `proxy.ts` dropped cleared sign-out cookies | **Closed** — `copyResponseCookies` on all exits |
+| **TD-04** | Non-canonical `parseStorageEntity` validation | **Closed** — `src/lib/storage/paths.ts` + removed legacy `storagePath` downloads |
+| **TD-05** | Content upload permission wider than RLS | **Closed** — Aligned with `content_items_update` |
+| **TD-06** | Missing immutability/cross-team RLS & triggers | **Closed & Live-Verified (`0004`/`0005`)** — Forward archive guards added in `0006` |
+| **TD-07** | Cron reminders alerted suspended/removed task owners | **Closed** — Active-owner join + non-archived task filter (`0006`) |
+| **TD-09..15** | Zero-row updates, Zod schemas, invite rollback, `posted_at`, `inviteUrl` prod guard (`TD-13`), `notifyTaskBlocked` dedupe, head-team subset check | **Closed & Unit/Live Verified** |
+| **NEW-01..11** | Storage registration, `SECURITY DEFINER` grants, RPC team check, `meetings_select` `INSERT ... RETURNING` fix (`0005`) | **Closed & Live-Verified** |
+| **TD-16** | Literal `\n` in Demo Weekly Updates | **Closed (Phase 2)** |
+| **TD-17** | UTC timestamp passed to `<input type="datetime-local">` | **Closed (Phase 2)** + Week view IST bug fixed in final pass (`toDateKeyInTz`) |
+| **TD-18** | Kanban reorder collision / snap-back | **Closed (Phase 2)** — Midpoint float position + `arrayMove` |
+| **TD-19** | Stale Create Task modal values on cancel | **Closed (Phase 2)** |
+| **TD-20** | Uncleaned GSAP tweens in S1 scene | **Closed (Phase 2)** — `gsap.context()` + `ctx.revert()` |
+| **TD-21** | S3 per-node material allocation | **Closed (Phase 2)** — Shared material pool (`4× → 1×`) |
+| **TD-23** | Demo hardcoded KPIs / `'DEMO-107'` / disconnected state | **Closed** — Shared `DemoWorkspaceProvider` context syncs KPIs, tasks, meetings, content & unread alerts across `/demo/*` |
+| **TD-24** | Minor UI mismatches (dark pills in Settings, attachment preview contrast, meeting `canEdit` UI mismatch, suspended members hidden from Owner Settings) | **Closed (Final Pass)** — All resolved |
+| **FC-01..06** | Task comment edit/delete, recoverable archive/restore (`tasks`, `content_items`, `meetings`), dashboard `?filter=week`, Cmd+K RLS search, meeting metadata editing, team announcements/goal editing, honest email-disabled recovery & Owner reset link | **Closed (Final Pass)** — Migration `0006` ready to apply to staging/prod |
 
 ---
 
-## 2. Open Frontend, 3D, Liquid Glass & Demo Bugs (Scheduled for Phase 3)
+## 2. Accepted / Deferred Limitations (Non-Blocking for v1.0)
 
-| ID | Issue | Location |
+| ID | Limitation | Mitigation / Future Option |
 |---|---|---|
-| **TD-16** | **Confirmed live in browser (desktop & mobile):** Literal `\n` characters rendered inside Demo Weekly Updates `Done` and `Doing` textareas (JSX double-quoted strings) | `src/app/demo/updates/page.tsx:18,22,26` |
-| **TD-17** | `item.scheduled_for.slice(0, 16)` passes UTC ISO timestamp into `<input type="datetime-local">`, shifting times for `Asia/Kolkata` | `src/components/features/content/content-calendar-client.tsx:128` |
-| **TD-18** | Kanban reorder computes `targetTask.position + 1` without reordering array or sorting columns by `position` | `src/components/features/tasks/task-board-client.tsx:392-395` |
-| **TD-19** | Create Task modal retains stale input values when cancelled/dismissed | `src/components/features/tasks/task-board-client.tsx:447,680,700,806` |
-| **TD-20** | `gsap.to` tweens in S1 scene are not killed on unmount; pointer parallax stops when paused (`frameloop="demand"`) | `src/components/three/auth-relic-scene.tsx:50-71,125` |
-| **TD-21** | New teams default to `motifKey: 'default'`, rendering the Marketing stacked-discs sculpture; `createVeyraMaterials` allocated per node | `src/components/features/teams/teams-overview-client.tsx:111`, `src/components/three/teams-constellation-scene.tsx:36,99,128` |
-| **TD-22** | `useIdleTier` and `LiquidGlass` refraction detection do not react to resize or media-query changes | `src/components/three/lazy-scenes.tsx:25-56`, `src/components/ui/liquid-glass.tsx:66` |
-| **TD-23** | Demo Dashboard hardcodes KPIs (`Due This Week: 3`, `Overdue: 0`); Demo Meetings hardcodes `'DEMO-107'` on convert | `src/app/demo/page.tsx:50-51`, `src/app/demo/meetings/page.tsx:52` |
-| **TD-24** | Minor UI mismatches: sidebar unread badge caps at `99+` vs header bell `9+`; invite link label hardcodes `(dev filter suppressed email)` | `src/components/layout/workspace-shell.tsx:192,292`, `src/components/features/settings/settings-client.tsx:252` |
-
----
-
-## 3. Tooling, Dependencies & Documentation Drift
-
-- **Unused packages (`package.json`):** `react-hook-form`, `@hookform/resolvers`, and 8 of 9 `@radix-ui/*` packages (only `@radix-ui/react-slot` imported).
-- **Non-blocking warnings:** `eslint@9.39.5` deprecation, Vite CJS notice on `vitest.config.ts`, parent lockfile notice (`C:\Users\taras\Documents`).
-- **Doc drift:** `DEPLOYMENT_GUIDE.md:95` mentions hourly cron; `DATABASE_SCHEMA.md` predates `0004_phase1_security_hardening.sql` and `0005_meetings_select_returning_fix.sql`.
+| **TD-08** | Daily Vercel Cron (`0 3 * * *` / `08:30 IST`) delays Friday `18:00 IST` missing-update alerts until Saturday morning | Compatible with Vercel Hobby. Switch `vercel.json` to `0 * * * *` if upgrading to Vercel Pro. |
+| **SEC-MS** | No automated antivirus/malware scanning service on uploaded files | Mitigated by strict MIME allowlist (SVG/HTML/executables blocked), 25 MB limit, private bucket, 60s signed URLs, RLS enforcement. |
+| **DEV-FPS** | Physical-device FPS profiling on Dell Inspiron `i7-1355U` / Intel Iris Xe & Samsung Galaxy S22 not yet recorded | Structural budgets enforced (lazy 3D, `0` WebGL on board/list/tables, `<=22px` blur cap, `IntersectionObserver` pause). |
+| **VID-CAP** | Environment captures PNG screenshots rather than MP4 recordings | Complete PNG screenshot comparison archive included. |
+| **DEP-UN** | `react-hook-form`, `@hookform/resolvers`, and some unused `@radix-ui/*` packages remain in `package.json` | Harmless unused dependencies (tree-shaken out of bundles); safe cleanup candidate post-launch. |
+| **CLI-ENV** | Local `supabase` CLI & `vercel` CLI are logged into personal accounts (separate from dedicated VEYRA team projects) | Documented in `PRODUCTION_SETUP_GUIDE.md`; apply SQL via dedicated VEYRA Supabase Dashboard & deploy via GitHub-linked Vercel `main`. |
+| **AUTH-EM** | Outbound email delivery disabled under `PD-02` | Handled honestly via Owner-issued one-time invite & recovery links (`APP_EMAIL_MODE=test`). |

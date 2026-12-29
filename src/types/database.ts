@@ -126,6 +126,8 @@ export interface TaskRow {
   blocked_at: string | null;
   blocked_by: string | null;
   completed_at: string | null;
+  archived_at?: string | null;
+  archived_by?: string | null;
   source_meeting_id: string | null;
   source_action_item_id: string | null;
   created_at: string;
@@ -239,6 +241,8 @@ export interface ContentItemRow {
   scheduled_for: string | null;
   stage: ContentStage;
   posted_at: string | null;
+  archived_at?: string | null;
+  archived_by?: string | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;
@@ -274,6 +278,8 @@ export interface MeetingRow {
   agenda_md: string;
   notes_md: string;
   decisions_md: string;
+  archived_at?: string | null;
+  archived_by?: string | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;

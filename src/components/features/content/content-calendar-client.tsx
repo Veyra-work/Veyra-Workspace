@@ -2,9 +2,10 @@
 
 import React, { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { AnimatePresence, motion } from 'motion/react';
-import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, ExternalLink, List, Plus, X } from 'lucide-react';
-import { createContentAccountAction, upsertContentItemAction } from '@/app/actions/workspace';
+import { Archive, Calendar as CalendarIcon, ChevronLeft, ChevronRight, ExternalLink, List, Plus, RotateCcw, X } from 'lucide-react';
+import { createContentAccountAction, setContentItemArchivedAction, upsertContentItemAction } from '@/app/actions/workspace';
 import { CONTENT_PLATFORMS, CONTENT_STAGES } from '@/lib/constants';
 import { formatAccountKind, formatContentStage, formatPlatform, toDateKeyInTz, toDateTimeLocalInTz } from '@/lib/format/labels';
 import { addDaysToDateString, formatZonedDateTime, getTodayDateString, getWeekStartDateString } from '@/lib/timezone';
@@ -44,6 +45,7 @@ export function ContentCalendarClient({
   canEdit,
   canManageAccounts,
   timezone,
+  showArchived = false,
   openNewOnLoad = false,
 }: {
   accounts: ContentAccountRow[];
@@ -52,6 +54,7 @@ export function ContentCalendarClient({
   canEdit: boolean;
   canManageAccounts: boolean;
   timezone: string;
+  showArchived?: boolean;
   openNewOnLoad?: boolean;
 }) {
   const router = useRouter();
@@ -217,6 +220,12 @@ export function ContentCalendarClient({
                 </button>
               ))}
             </div>
+            <Link
+              href={showArchived ? '/content' : '/content?archived=1'}
+              className="veyra-lg-control inline-flex min-h-[38px] items-center rounded-full px-3 text-xs font-medium text-[#143542] hover:bg-[#DCEBE7]"
+            >
+              {showArchived ? 'Hide archived' : 'Archived'}
+            </Link>
             {canManageAccounts ? (
               <Button size="sm" variant="secondary" onClick={() => setAccModalOpen(true)}>
                 <Plus className="h-3.5 w-3.5" /> Account
@@ -351,7 +360,7 @@ export function ContentCalendarClient({
       ) : view === 'week' ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-7">
           {weekDays.map((dayStr) => {
-            const dayItems = filtered.filter((it) => it.scheduled_for?.slice(0, 10) === dayStr);
+            const dayItems = filtered.filter((it) => toDateKeyInTz(it.scheduled_for, timezone) === dayStr);
             return (
               <LiquidGlass
                 key={dayStr}
@@ -491,17 +500,49 @@ export function ContentCalendarClient({
                 </p>
 
                 {canEdit ? (
-                  <Button
-                    size="sm"
-                    className="w-full"
-                    onClick={() => {
-                      const target = selectedItem;
-                      setSelectedItem(null);
-                      openEditItem(target);
-                    }}
-                  >
-                    Edit content item
-                  </Button>
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      className="flex-1"
+                      onClick={() => {
+                        const target = selectedItem;
+                        setSelectedItem(null);
+                        openEditItem(target);
+                      }}
+                    >
+                      Edit content item
+                    </Button>
+                    {canManageAccounts ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={isPending}
+                        onClick={() => {
+                          const target = selectedItem;
+                          const nextArchived = !target.archived_at;
+                          if (nextArchived && !window.confirm('Archive this content item?')) return;
+                          startTransition(async () => {
+                            const res = await setContentItemArchivedAction({
+                              id: target.id,
+                              archived: nextArchived,
+                            });
+                            if (!res.ok) {
+                              setErr(res.error ?? 'Archive update failed.');
+                              return;
+                            }
+                            setSelectedItem(null);
+                            router.refresh();
+                          });
+                        }}
+                      >
+                        {selectedItem.archived_at ? (
+                          <><RotateCcw className="h-3.5 w-3.5" /> Restore</>
+                        ) : (
+                          <><Archive className="h-3.5 w-3.5" /> Archive</>
+                        )}
+                      </Button>
+                    ) : null}
+                  </div>
                 ) : null}
               </LiquidGlass>
             </motion.div>

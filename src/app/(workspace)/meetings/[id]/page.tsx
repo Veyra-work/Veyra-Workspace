@@ -28,9 +28,9 @@ export default async function MeetingDetailPage({
 
   if (!meeting) notFound();
 
+  // Align strictly with migration 0004 meetings_update RLS policy
   const canEdit =
     ctx.role === 'owner' ||
-    meeting.created_by === ctx.memberId ||
     Boolean(meeting.team_id && canManageTeam(ctx, meeting.team_id));
 
   return (
@@ -41,6 +41,7 @@ export default async function MeetingDetailPage({
       teams={teams}
       members={members}
       canEdit={canEdit}
+      isOwner={ctx.role === 'owner'}
       timezone={ctx.timezone}
     />
   );

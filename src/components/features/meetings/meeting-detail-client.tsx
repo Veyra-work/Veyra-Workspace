@@ -3,12 +3,14 @@
 import React, { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowUpRight, CheckCircle2, Loader2, Plus } from 'lucide-react';
+import { Archive, ArrowLeft, ArrowUpRight, CheckCircle2, Loader2, Plus, RotateCcw } from 'lucide-react';
 import {
   addMeetingActionItemAction,
   convertActionItemToTaskAction,
+  setMeetingArchivedAction,
   upsertMeetingAction,
 } from '@/app/actions/workspace';
+import { toDateTimeLocalInTz } from '@/lib/format/labels';
 import { formatReadableDate, formatZonedDateTime } from '@/lib/timezone';
 import { LiquidGlass } from '@/components/ui/liquid-glass';
 import {
@@ -29,11 +31,12 @@ import type {
 
 export function MeetingDetailClient({
   meeting,
-  participantIds,
+  participantIds: initialParticipantIds,
   actionItems,
   teams,
   members,
   canEdit,
+  isOwner = false,
   timezone,
 }: {
   meeting: MeetingRow;
@@ -42,9 +45,15 @@ export function MeetingDetailClient({
   teams: TeamRow[];
   members: MemberSummary[];
   canEdit: boolean;
+  isOwner?: boolean;
   timezone: string;
 }) {
   const router = useRouter();
+  const [title, setTitle] = useState(meeting.title);
+  const [startsAt, setStartsAt] = useState(toDateTimeLocalInTz(meeting.starts_at, timezone));
+  const [locationOrUrl, setLocationOrUrl] = useState(meeting.location_or_url ?? '');
+  const [teamId, setTeamId] = useState(meeting.team_id ?? '');
+  const [participantIds, setParticipantIds] = useState<string[]>(initialParticipantIds);
   const [agendaMd, setAgendaMd] = useState(meeting.agenda_md);
   const [notesMd, setNotesMd] = useState(meeting.notes_md);
   const [decisionsMd, setDecisionsMd] = useState(meeting.decisions_md);
@@ -58,26 +67,47 @@ export function MeetingDetailClient({
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; msg: string } | null>(null);
   const [isPending, startTransition] = useTransition();
 
+  const toggleParticipant = (id: string) => {
+    setParticipantIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
   const handleSaveNotes = () => {
     setFeedback(null);
     startTransition(async () => {
       const res = await upsertMeetingAction({
         id: meeting.id,
-        title: meeting.title,
-        startsAt: meeting.starts_at,
+        title,
+        startsAt: startsAt || meeting.starts_at,
         endsAt: meeting.ends_at,
-        locationOrUrl: meeting.location_or_url,
-        teamId: meeting.team_id,
+        locationOrUrl: locationOrUrl || null,
+        teamId: teamId || null,
         agendaMd,
         notesMd,
         decisionsMd,
         participantIds,
       });
       if (!res.ok) {
-        setFeedback({ kind: 'err', msg: res.error ?? 'Could not save notes.' });
+        setFeedback({ kind: 'err', msg: res.error ?? 'Could not save meeting.' });
         return;
       }
-      setFeedback({ kind: 'ok', msg: 'Meeting notes saved.' });
+      setFeedback({ kind: 'ok', msg: 'Meeting record saved.' });
+      router.refresh();
+    });
+  };
+
+  const handleToggleArchive = () => {
+    const nextArchived = !meeting.archived_at;
+    if (nextArchived && !window.confirm('Archive this meeting? It can be restored later.')) return;
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await setMeetingArchivedAction({ id: meeting.id, archived: nextArchived });
+      if (!res.ok) {
+        setFeedback({ kind: 'err', msg: res.error ?? 'Could not update archive status.' });
+        return;
+      }
+      setFeedback({ kind: 'ok', msg: nextArchived ? 'Meeting archived.' : 'Meeting restored.' });
       router.refresh();
     });
   };
@@ -105,7 +135,7 @@ export function MeetingDetailClient({
   };
 
   const handleConvert = (actionItemId: string) => {
-    if (convertingId) return; // Prevent double-click race on client; RPC also locks DB row
+    if (convertingId) return;
     setConvertingId(actionItemId);
     setFeedback(null);
     startTransition(async () => {
@@ -127,17 +157,33 @@ export function MeetingDetailClient({
 
   return (
     <div className="space-y-6">
-      <Link
-        href="/meetings"
-        className="inline-flex items-center gap-1.5 text-xs font-medium text-[#7A5C27] hover:text-[#7A5C27]"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" />
-        Back to Meetings
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Link
+          href="/meetings"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#7A5C27] hover:text-[#0B1D27]"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back to Meetings
+        </Link>
+        {canEdit ? (
+          <Button size="sm" variant="secondary" disabled={isPending} onClick={handleToggleArchive}>
+            {meeting.archived_at ? (
+              <>
+                <RotateCcw className="h-3.5 w-3.5" /> Restore
+              </>
+            ) : (
+              <>
+                <Archive className="h-3.5 w-3.5" /> Archive
+              </>
+            )}
+          </Button>
+        ) : null}
+      </div>
 
       <LiquidGlass preset="vessel" className="rounded-[22px] border border-[#C9A96B]/22 p-6">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="info">{meeting.team_name ?? 'Cross-team'}</Badge>
+          {meeting.archived_at ? <Badge tone="neutral">Archived</Badge> : null}
           <span className="text-xs text-[#475A63] tabular-nums">
             {formatZonedDateTime(meeting.starts_at, timezone)}
           </span>
@@ -164,10 +210,65 @@ export function MeetingDetailClient({
       ) : null}
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        {/* Notes & Decisions */}
+        {/* Details, Notes & Decisions */}
         <div className="space-y-4 xl:col-span-7">
           <LiquidGlass preset="vessel" className="rounded-[20px] border border-[#0B1D27]/8 p-5 space-y-4">
             <Eyebrow>Record</Eyebrow>
+            {canEdit ? (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="space-y-1 sm:col-span-2">
+                  <Label htmlFor="md-title">Title</Label>
+                  <Input id="md-title" value={title} onChange={(e) => setTitle(e.target.value)} />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="md-start">Date & Time ({timezone})</Label>
+                  <Input id="md-start" type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="md-team">Department Scope</Label>
+                  <Select
+                    id="md-team"
+                    value={teamId}
+                    disabled={!isOwner}
+                    onChange={(e) => setTeamId(e.target.value)}
+                  >
+                    <option value="">Cross-team / Leadership</option>
+                    {teams.map((t) => (
+                      <option key={t.id} value={t.id}>{t.name}</option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="space-y-1 sm:col-span-2">
+                  <Label htmlFor="md-loc">Link / Location</Label>
+                  <Input id="md-loc" value={locationOrUrl} onChange={(e) => setLocationOrUrl(e.target.value)} placeholder="Meet URL or room" />
+                </div>
+                {members.length > 0 ? (
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label>Participants</Label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {members.map((m) => {
+                        const active = participantIds.includes(m.memberId);
+                        return (
+                          <button
+                            key={m.memberId}
+                            type="button"
+                            onClick={() => toggleParticipant(m.memberId)}
+                            className={`rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                              active
+                                ? 'bg-[#143542] text-[#F4EFE3]'
+                                : 'bg-[#EAE3D3]/80 text-[#475A63] hover:bg-[#DCEBE7]'
+                            }`}
+                          >
+                            {m.displayName || m.fullName}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
             <div className="space-y-1.5">
               <Label htmlFor="md-agenda">Agenda</Label>
               <Textarea id="md-agenda" rows={3} disabled={!canEdit} value={agendaMd} onChange={(e) => setAgendaMd(e.target.value)} />
@@ -183,6 +284,7 @@ export function MeetingDetailClient({
             {canEdit ? (
               <div className="flex justify-end">
                 <Button size="sm" disabled={isPending} onClick={handleSaveNotes}>
+                  {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                   Save meeting record
                 </Button>
               </div>
@@ -218,7 +320,7 @@ export function MeetingDetailClient({
                         Linked task {item.converted_task_code}
                         <ArrowUpRight className="h-3 w-3" />
                       </Link>
-                    ) : canEdit ? (
+                    ) : canEdit && !meeting.archived_at ? (
                       <Button
                         size="sm"
                         variant="secondary"
@@ -238,7 +340,7 @@ export function MeetingDetailClient({
               </div>
             )}
 
-            {canEdit ? (
+            {canEdit && !meeting.archived_at ? (
               <form onSubmit={handleAddItem} className="space-y-2.5 border-t border-[#0B1D27]/8 pt-4">
                 <Label htmlFor="ai-desc">Add action item</Label>
                 <Input

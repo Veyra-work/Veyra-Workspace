@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { canManageTeam, requireActiveMember } from '@/lib/auth/session';
 import { createClient } from '@/lib/supabase/server';
 import {
+  fetchAnnouncements,
   fetchTasksWithRelations,
   fetchTeamGoals,
   fetchWeeklyUpdates,
@@ -31,7 +32,7 @@ export default async function TeamDetailPage({
 
   if (!team) notFound();
 
-  const [{ data: memberRows }, goals, tasks, allUpdates] = await Promise.all([
+  const [{ data: memberRows }, goals, tasks, allUpdates, announcements] = await Promise.all([
     supabase
       .from('team_members')
       .select(
@@ -42,6 +43,7 @@ export default async function TeamDetailPage({
     fetchTeamGoals(team.id),
     fetchTasksWithRelations({ teamId: team.id }),
     fetchWeeklyUpdates(),
+    fetchAnnouncements(team.id),
   ]);
 
   const members: MemberSummary[] = (memberRows ?? [])
@@ -79,7 +81,9 @@ export default async function TeamDetailPage({
       goals={goals}
       tasks={tasks}
       updates={teamUpdates}
+      announcements={announcements}
       canManage={canManageTeam(ctx, team.id)}
+      timezone={ctx.timezone}
     />
   );
 }

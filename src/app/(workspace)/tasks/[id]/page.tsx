@@ -38,6 +38,8 @@ export default async function TaskDetailPage({
       members={members}
       canManage={canManageTeam(ctx, task.team_id)}
       isAssignee={task.owner_id === ctx.memberId}
+      currentMemberId={ctx.memberId}
+      isOwner={ctx.role === 'owner'}
       timezone={ctx.timezone}
     />
   );

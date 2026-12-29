@@ -160,6 +160,47 @@ export const taskCommentSchema = z.object({
   body: z.string().trim().min(1, 'Comment cannot be empty').max(5000),
 });
 
+export const editTaskCommentSchema = z
+  .object({
+    commentId: uuid,
+    taskId: uuid,
+    body: z.string().trim().min(1, 'Comment cannot be empty').max(5000),
+  })
+  .strict();
+
+export const deleteTaskCommentSchema = z
+  .object({
+    commentId: uuid,
+    taskId: uuid,
+  })
+  .strict();
+
+export const archiveEntitySchema = z
+  .object({
+    id: uuid,
+    archived: z.boolean(),
+  })
+  .strict();
+
+export const resetPasswordSchema = z
+  .object({
+    password: z
+      .string()
+      .min(10, 'Password must be at least 10 characters')
+      .max(128)
+      .regex(/[A-Za-z]/, 'Include at least one letter')
+      .regex(/[0-9]/, 'Include at least one number'),
+    confirmPassword: z.string(),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
+  });
+
+export const workspaceSearchSchema = z.object({
+  query: z.string().trim().min(1).max(100),
+});
+
 export const teamGoalSchema = z.object({
   id: uuid.optional(),
   teamId: uuid,
