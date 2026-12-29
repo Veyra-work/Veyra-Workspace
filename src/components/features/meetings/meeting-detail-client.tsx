@@ -129,7 +129,7 @@ export function MeetingDetailClient({
     <div className="space-y-6">
       <Link
         href="/meetings"
-        className="inline-flex items-center gap-1.5 text-xs font-medium text-[#C9A96B] hover:text-[#EBE0A0]"
+        className="inline-flex items-center gap-1.5 text-xs font-medium text-[#7A5C27] hover:text-[#7A5C27]"
       >
         <ArrowLeft className="h-3.5 w-3.5" />
         Back to Meetings
@@ -138,15 +138,15 @@ export function MeetingDetailClient({
       <LiquidGlass preset="vessel" className="rounded-[22px] border border-[#C9A96B]/22 p-6">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="info">{meeting.team_name ?? 'Cross-team'}</Badge>
-          <span className="text-xs text-[#C8C2B4] tabular-nums">
+          <span className="text-xs text-[#475A63] tabular-nums">
             {formatZonedDateTime(meeting.starts_at, timezone)}
           </span>
         </div>
-        <h1 className="mt-2 text-3xl font-medium text-[#F4EFE3] sm:text-4xl" style={{ fontFamily: 'var(--font-display)' }}>
+        <h1 className="mt-2 text-3xl font-medium text-[#0B1D27] sm:text-4xl" style={{ fontFamily: 'var(--font-display)' }}>
           {meeting.title}
         </h1>
         {meeting.location_or_url ? (
-          <p className="mt-1 text-xs text-[#C9A96B]">{meeting.location_or_url}</p>
+          <p className="mt-1 text-xs text-[#7A5C27]">{meeting.location_or_url}</p>
         ) : null}
       </LiquidGlass>
 
@@ -155,8 +155,8 @@ export function MeetingDetailClient({
           role={feedback.kind === 'err' ? 'alert' : 'status'}
           className={`rounded-xl border px-4 py-2.5 text-xs ${
             feedback.kind === 'err'
-              ? 'border-[#F5928C]/40 bg-[#B43A34]/20 text-[#F5928C]'
-              : 'border-[#6ED3A7]/35 bg-[#26805C]/20 text-[#6ED3A7]'
+              ? 'border-[#8E2723]/25 bg-[#FCE8E6] text-[#8E2723]'
+              : 'border-[#165E44]/25 bg-[#E1F2EB] text-[#165E44]'
           }`}
         >
           {feedback.msg}
@@ -166,7 +166,7 @@ export function MeetingDetailClient({
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
         {/* Notes & Decisions */}
         <div className="space-y-4 xl:col-span-7">
-          <LiquidGlass preset="vessel" className="rounded-[20px] border border-[#F4EFE3]/12 p-5 space-y-4">
+          <LiquidGlass preset="vessel" className="rounded-[20px] border border-[#0B1D27]/8 p-5 space-y-4">
             <Eyebrow>Record</Eyebrow>
             <div className="space-y-1.5">
               <Label htmlFor="md-agenda">Agenda</Label>
@@ -192,27 +192,27 @@ export function MeetingDetailClient({
 
         {/* Action Items -> Task Conversion */}
         <div className="xl:col-span-5">
-          <LiquidGlass preset="vessel" className="rounded-[20px] border border-[#F4EFE3]/12 p-5 space-y-4">
+          <LiquidGlass preset="vessel" className="rounded-[20px] border border-[#0B1D27]/8 p-5 space-y-4">
             <div>
               <Eyebrow>Follow-Through</Eyebrow>
-              <h2 className="text-base font-semibold text-[#F4EFE3]">Action Items</h2>
+              <h2 className="text-base font-semibold text-[#0B1D27]">Action Items</h2>
             </div>
 
             {actionItems.length === 0 ? (
-              <p className="text-xs text-[#9AA2A3]">No action items added yet.</p>
+              <p className="text-xs text-[#54666E]">No action items added yet.</p>
             ) : (
               <div className="space-y-3">
                 {actionItems.map((item) => (
-                  <div key={item.id} className="rounded-xl border border-[#F4EFE3]/10 bg-[#09171E]/55 p-3.5 space-y-2">
-                    <p className="text-sm text-[#F4EFE3]">{item.description}</p>
-                    <p className="text-[11px] text-[#9AA2A3]">
+                  <div key={item.id} className="rounded-xl border border-[#0B1D27]/8 bg-[#EAE3D3]/45 p-3.5 space-y-2">
+                    <p className="text-sm text-[#0B1D27]">{item.description}</p>
+                    <p className="text-[11px] text-[#54666E]">
                       {item.responsible_member_name ?? 'Unassigned'} · {item.team_name ?? 'No team'}
                       {item.due_date ? ` · Due ${formatReadableDate(item.due_date)}` : ''}
                     </p>
                     {item.converted_task_id ? (
                       <Link
                         href={`/tasks/${item.converted_task_id}`}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[#6ED3A7]/35 bg-[#26805C]/20 px-2.5 py-1 text-[11px] font-medium text-[#6ED3A7]"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#165E44]/25 bg-[#E1F2EB] px-2.5 py-1 text-[11px] font-medium text-[#165E44]"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         Linked task {item.converted_task_code}
@@ -239,7 +239,7 @@ export function MeetingDetailClient({
             )}
 
             {canEdit ? (
-              <form onSubmit={handleAddItem} className="space-y-2.5 border-t border-[#F4EFE3]/10 pt-4">
+              <form onSubmit={handleAddItem} className="space-y-2.5 border-t border-[#0B1D27]/8 pt-4">
                 <Label htmlFor="ai-desc">Add action item</Label>
                 <Input
                   id="ai-desc"

@@ -5,9 +5,10 @@ import { useRouter } from 'next/navigation';
 import { AlertTriangle, Bell, CheckCheck, Clock } from 'lucide-react';
 import { markAllNotificationsReadAction, markNotificationReadAction } from '@/app/actions/workspace';
 import { formatZonedDateTime } from '@/lib/timezone';
+import { formatNotificationType } from '@/lib/format/labels';
 import { cn } from '@/lib/utils';
-import { LiquidGlass } from '@/components/ui/liquid-glass';
 import { Badge, Button, EmptyState, PageHeader } from '@/components/ui/primitives';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import type { NotificationRow } from '@/types/database';
 
 export function NotificationsClient({
@@ -20,7 +21,14 @@ export function NotificationsClient({
   const router = useRouter();
   const [filter, setFilter] = useState<'all' | 'unread' | 'task_blocked'>('all');
   const [items, setItems] = useState(initialItems);
+  const [prevInitial, setPrevInitial] = useState(initialItems);
   const [, startTransition] = useTransition();
+
+  // Re-sync whenever server props refresh (UI-18 fix)
+  if (prevInitial !== initialItems) {
+    setPrevInitial(initialItems);
+    setItems(initialItems);
+  }
 
   const unreadCount = items.filter((n) => !n.read_at).length;
 
@@ -51,40 +59,29 @@ export function NotificationsClient({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader
-        eyebrow="Alerts & Reminders"
         title="Notifications"
         description={`${unreadCount} unread in-app alert${unreadCount === 1 ? '' : 's'}.`}
         actions={
-          <>
-            <div className="inline-flex rounded-full border border-[#F4EFE3]/15 bg-[#09171E]/80 p-1">
-              {(
-                [
-                  { id: 'all', label: 'All' },
-                  { id: 'unread', label: 'Unread' },
-                  { id: 'task_blocked', label: 'Blocked' },
-                ] as const
-              ).map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setFilter(t.id)}
-                  className={cn(
-                    'min-h-[34px] rounded-full px-3 text-xs font-medium cursor-pointer',
-                    filter === t.id ? 'bg-[#C9A96B] text-[#091319]' : 'text-[#C8C2B4]'
-                  )}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <SegmentedControl
+              layoutId="notif-filter-pill"
+              ariaLabel="Filter notifications"
+              value={filter}
+              onValueChange={setFilter}
+              options={[
+                { value: 'all', label: 'All' },
+                { value: 'unread', label: 'Unread' },
+                { value: 'task_blocked', label: 'Blocked' },
+              ]}
+            />
             {unreadCount > 0 ? (
               <Button size="sm" variant="secondary" onClick={handleMarkAll}>
                 <CheckCheck className="h-3.5 w-3.5" /> Mark all read
               </Button>
             ) : null}
-          </>
+          </div>
         }
       />
 
@@ -95,44 +92,55 @@ export function NotificationsClient({
           description="Assignments, deadline reminders, overdue alerts, blocked escalations, and missing update notices appear here."
         />
       ) : (
-        <LiquidGlass preset="vessel" className="rounded-[20px] border border-[#F4EFE3]/12 divide-y divide-[#F4EFE3]/10">
+        <div className="veyra-card divide-y divide-[#0B1D27]/7 rounded-[18px] overflow-hidden">
           {filtered.map((n) => (
             <button
               key={n.id}
               type="button"
               onClick={() => handleRead(n)}
               className={cn(
-                'flex w-full items-start gap-3 p-4 text-left transition-colors hover:bg-[#194152]/40 cursor-pointer',
-                !n.read_at && 'bg-[#C9A96B]/8'
+                'flex w-full items-start gap-3.5 px-5 py-4 text-left transition-colors hover:bg-[#EAE3D3]/45 cursor-pointer',
+                !n.read_at && 'bg-[#DCEBE7]/30'
               )}
             >
-              <div className="mt-0.5 shrink-0">
-                {n.type === 'task_blocked' ? (
-                  <AlertTriangle className="h-4 w-4 text-[#FFAC6B]" />
-                ) : n.type === 'task_overdue' ? (
-                  <Clock className="h-4 w-4 text-[#F5928C]" />
-                ) : (
-                  <Bell className="h-4 w-4 text-[#C9A96B]" />
+              <span
+                className={cn(
+                  'mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full',
+                  n.type === 'task_blocked'
+                    ? 'bg-[#FDECE2] text-[#9A3B12]'
+                    : n.type === 'task_overdue'
+                    ? 'bg-[#FCE8E6] text-[#8E2723]'
+                    : 'bg-[#DCEBE7] text-[#143542]'
                 )}
-              </div>
+              >
+                {n.type === 'task_blocked' ? (
+                  <AlertTriangle className="h-4 w-4" />
+                ) : n.type === 'task_overdue' ? (
+                  <Clock className="h-4 w-4" />
+                ) : (
+                  <Bell className="h-4 w-4" />
+                )}
+              </span>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-sm font-semibold text-[#F4EFE3]">{n.title}</span>
-                  <div className="flex items-center gap-2">
-                    <Badge tone={n.type === 'task_blocked' ? 'blocked' : n.type === 'task_overdue' ? 'overdue' : 'neutral'}>
-                      {n.type.replace(/_/g, ' ')}
-                    </Badge>
-                    {!n.read_at ? <span className="h-2 w-2 rounded-full bg-[#C9A96B]" /> : null}
-                  </div>
+                  <span className="flex items-center gap-2 text-sm font-semibold text-[#0B1D27]">
+                    {!n.read_at ? (
+                      <span className="h-2 w-2 shrink-0 rounded-full bg-[#C9A96B]" aria-label="Unread" />
+                    ) : null}
+                    {n.title}
+                  </span>
+                  <Badge tone={n.type === 'task_blocked' ? 'blocked' : n.type === 'task_overdue' ? 'overdue' : 'neutral'}>
+                    {formatNotificationType(n.type)}
+                  </Badge>
                 </div>
-                <p className="mt-1 text-xs text-[#C8C2B4]">{n.body}</p>
-                <p className="mt-1 text-[11px] text-[#9AA2A3] tabular-nums">
+                <p className="mt-1 text-sm text-[#475A63]">{n.body}</p>
+                <p className="mt-1 text-xs text-[#54666E] tabular-nums">
                   {formatZonedDateTime(n.created_at, timezone)}
                 </p>
               </div>
             </button>
           ))}
-        </LiquidGlass>
+        </div>
       )}
     </div>
   );

@@ -269,13 +269,13 @@ export function TaskDetailClient({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/tasks"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#C9A96B] hover:text-[#EBE0A0]"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#7A5C27] hover:text-[#7A5C27]"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Back to Task Board
         </Link>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-xs text-[#9AA2A3]">{task.task_code}</span>
+          <span className="font-mono text-xs text-[#54666E]">{task.task_code}</span>
           {task.is_blocked ? (
             <Badge tone="blocked">
               <AlertTriangle className="h-3 w-3" /> Blocked
@@ -298,8 +298,8 @@ export function TaskDetailClient({
           role={feedback.kind === 'err' ? 'alert' : 'status'}
           className={`rounded-xl border px-4 py-2.5 text-xs ${
             feedback.kind === 'err'
-              ? 'border-[#F5928C]/40 bg-[#B43A34]/20 text-[#F5928C]'
-              : 'border-[#6ED3A7]/35 bg-[#26805C]/20 text-[#6ED3A7]'
+              ? 'border-[#8E2723]/25 bg-[#FCE8E6] text-[#8E2723]'
+              : 'border-[#165E44]/25 bg-[#E1F2EB] text-[#165E44]'
           }`}
         >
           {feedback.msg}
@@ -309,7 +309,7 @@ export function TaskDetailClient({
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
         {/* Left: Editable Task Vessel + Attachments + Comments */}
         <div className="space-y-5 xl:col-span-8">
-          <LiquidGlass preset="vessel" className="rounded-[22px] border border-[#F4EFE3]/12 p-5 sm:p-6">
+          <LiquidGlass preset="vessel" className="rounded-[22px] border border-[#0B1D27]/8 p-5 sm:p-6">
             <form onSubmit={handleSave} className="space-y-4">
               <Eyebrow>Task Details</Eyebrow>
               {canManage ? (
@@ -321,7 +321,7 @@ export function TaskDetailClient({
                 />
               ) : (
                 <h1
-                  className="text-3xl font-medium text-[#F4EFE3]"
+                  className="text-3xl font-medium text-[#0B1D27]"
                   style={{ fontFamily: 'var(--font-display)' }}
                 >
                   {task.title}
@@ -338,7 +338,7 @@ export function TaskDetailClient({
                     onChange={(e) => setDescription(e.target.value)}
                   />
                 ) : (
-                  <p className="whitespace-pre-wrap rounded-xl border border-[#F4EFE3]/10 bg-[#09171E]/55 p-3.5 text-sm text-[#C8C2B4]">
+                  <p className="whitespace-pre-wrap rounded-xl border border-[#0B1D27]/8 bg-[#EAE3D3]/45 p-3.5 text-sm text-[#475A63]">
                     {task.description || 'No description provided.'}
                   </p>
                 )}
@@ -424,7 +424,7 @@ export function TaskDetailClient({
 
               {/* Separate Blocked Condition */}
               <div className="rounded-xl border border-[#FFAC6B]/28 bg-[#C4521C]/12 p-4 space-y-3">
-                <label className="flex items-center gap-2.5 text-sm font-medium text-[#FFAC6B] cursor-pointer">
+                <label className="flex items-center gap-2.5 text-sm font-medium text-[#9A3B12] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={isBlocked}
@@ -451,7 +451,7 @@ export function TaskDetailClient({
 
               {canEditStatus ? (
                 <div className="flex items-center justify-between gap-3 pt-1">
-                  <p className="text-[11px] text-[#9AA2A3] tabular-nums">
+                  <p className="text-[11px] text-[#54666E] tabular-nums">
                     Created {formatZonedDateTime(task.created_at, timezone)} · Updated{' '}
                     {formatZonedDateTime(task.updated_at, timezone)}
                   </p>
@@ -465,15 +465,15 @@ export function TaskDetailClient({
           </LiquidGlass>
 
           {/* Private Attachments */}
-          <LiquidGlass preset="vessel" className="rounded-[22px] border border-[#F4EFE3]/12 p-5 sm:p-6 space-y-4">
+          <LiquidGlass preset="vessel" className="rounded-[22px] border border-[#0B1D27]/8 p-5 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Paperclip className="h-4 w-4 text-[#C9A96B]" />
-                <h2 className="text-base font-semibold text-[#F4EFE3]">Private Attachments</h2>
+                <Paperclip className="h-4 w-4 text-[#7A5C27]" />
+                <h2 className="text-base font-semibold text-[#0B1D27]">Private Attachments</h2>
               </div>
               {canEditStatus ? (
-                <label className="veyra-lg-control inline-flex min-h-[38px] items-center gap-2 rounded-full px-3.5 text-xs font-medium text-[#F4EFE3] hover:border-[#C9A96B]/45 cursor-pointer">
-                  <Upload className="h-3.5 w-3.5 text-[#C9A96B]" />
+                <label className="veyra-lg-control inline-flex min-h-[38px] items-center gap-2 rounded-full px-3.5 text-xs font-medium text-[#0B1D27] hover:border-[#143542]/30 cursor-pointer">
+                  <Upload className="h-3.5 w-3.5 text-[#7A5C27]" />
                   Upload file
                   <input
                     type="file"
@@ -483,15 +483,15 @@ export function TaskDetailClient({
                 </label>
               ) : null}
             </div>
-            <p className="text-[11px] text-[#9AA2A3]">{BLOCKED_MIME_NOTE}</p>
+            <p className="text-[11px] text-[#54666E]">{BLOCKED_MIME_NOTE}</p>
 
             {uploadPct !== null ? (
               <div className="space-y-1">
-                <div className="flex justify-between text-xs text-[#EBE0A0] tabular-nums">
+                <div className="flex justify-between text-xs text-[#7A5C27] tabular-nums">
                   <span>Uploading securely…</span>
                   <span>{uploadPct}%</span>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-[#F4EFE3]/10">
+                <div className="h-2 w-full overflow-hidden rounded-full bg-[#0B1D27]/8">
                   <div
                     className="h-full rounded-full bg-[#C9A96B] transition-all"
                     style={{ width: `${uploadPct}%` }}
@@ -501,13 +501,13 @@ export function TaskDetailClient({
             ) : null}
 
             {previewUrl ? (
-              <div className="rounded-xl border border-[#C9A96B]/30 bg-[#09171E]/85 p-3 space-y-2">
+              <div className="rounded-xl border border-[#143542]/18 bg-[#09171E]/85 p-3 space-y-2">
                 <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="truncate font-medium text-[#EBE0A0]">{previewUrl.name}</span>
+                  <span className="truncate font-medium text-[#7A5C27]">{previewUrl.name}</span>
                   <button
                     type="button"
                     onClick={() => setPreviewUrl(null)}
-                    className="text-[#9AA2A3] hover:text-[#F4EFE3] cursor-pointer"
+                    className="text-[#54666E] hover:text-[#0B1D27] cursor-pointer"
                   >
                     Close preview
                   </button>
@@ -524,15 +524,15 @@ export function TaskDetailClient({
                     data={previewUrl.url}
                     type="application/pdf"
                     aria-label={previewUrl.name}
-                    className="h-[380px] w-full rounded-lg border border-[#F4EFE3]/10 bg-[#071015]"
+                    className="h-[380px] w-full rounded-lg border border-[#0B1D27]/8 bg-[#071015]"
                   >
-                    <p className="p-4 text-xs text-[#C8C2B4]">
+                    <p className="p-4 text-xs text-[#475A63]">
                       Inline PDF preview is unavailable in this browser.{' '}
                       <a
                         href={previewUrl.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-[#EBE0A0] underline"
+                        className="text-[#7A5C27] underline"
                       >
                         Open PDF in a new tab
                       </a>
@@ -543,14 +543,14 @@ export function TaskDetailClient({
             ) : null}
 
             {attachments.length === 0 ? (
-              <p className="text-xs text-[#9AA2A3]">No attachments uploaded yet.</p>
+              <p className="text-xs text-[#54666E]">No attachments uploaded yet.</p>
             ) : (
-              <div className="divide-y divide-[#F4EFE3]/10">
+              <div className="divide-y divide-[#0B1D27]/7">
                 {attachments.map((att) => (
                   <div key={att.id} className="flex items-center justify-between gap-3 py-2.5">
                     <div className="min-w-0">
-                      <p className="truncate text-sm text-[#F4EFE3]">{att.file_name}</p>
-                      <p className="text-[11px] text-[#9AA2A3] tabular-nums">
+                      <p className="truncate text-sm text-[#0B1D27]">{att.file_name}</p>
+                      <p className="text-[11px] text-[#54666E] tabular-nums">
                         {formatFileSize(att.size_bytes)} · {att.mime_type}
                       </p>
                     </div>
@@ -578,7 +578,7 @@ export function TaskDetailClient({
                           variant="ghost"
                           aria-label={`Delete ${att.file_name}`}
                           onClick={() => handleDeleteAttachment(att.id)}
-                          className="text-[#F5928C]"
+                          className="text-[#8E2723]"
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
@@ -591,28 +591,28 @@ export function TaskDetailClient({
           </LiquidGlass>
 
           {/* Comments */}
-          <LiquidGlass preset="vessel" className="rounded-[22px] border border-[#F4EFE3]/12 p-5 sm:p-6 space-y-4">
+          <LiquidGlass preset="vessel" className="rounded-[22px] border border-[#0B1D27]/8 p-5 sm:p-6 space-y-4">
             <div className="flex items-center gap-2">
-              <MessageSquare className="h-4 w-4 text-[#C9A96B]" />
-              <h2 className="text-base font-semibold text-[#F4EFE3]">Comments</h2>
+              <MessageSquare className="h-4 w-4 text-[#7A5C27]" />
+              <h2 className="text-base font-semibold text-[#0B1D27]">Comments</h2>
             </div>
 
             <div className="space-y-3">
               {comments.length === 0 ? (
-                <p className="text-xs text-[#9AA2A3]">No comments yet.</p>
+                <p className="text-xs text-[#54666E]">No comments yet.</p>
               ) : (
                 comments.map((c) => (
                   <div
                     key={c.id}
-                    className="rounded-xl border border-[#F4EFE3]/10 bg-[#09171E]/55 p-3.5"
+                    className="rounded-xl border border-[#0B1D27]/8 bg-[#EAE3D3]/45 p-3.5"
                   >
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-semibold text-[#EBE0A0]">{c.author_name}</span>
-                      <span className="text-[11px] text-[#9AA2A3] tabular-nums">
+                      <span className="font-semibold text-[#7A5C27]">{c.author_name}</span>
+                      <span className="text-[11px] text-[#54666E] tabular-nums">
                         {formatZonedDateTime(c.created_at, timezone)}
                       </span>
                     </div>
-                    <p className="mt-1.5 whitespace-pre-wrap text-sm text-[#F4EFE3]">{c.body}</p>
+                    <p className="mt-1.5 whitespace-pre-wrap text-sm text-[#0B1D27]">{c.body}</p>
                   </div>
                 ))
               )}
@@ -636,40 +636,40 @@ export function TaskDetailClient({
 
         {/* Right: Activity Timeline */}
         <div className="xl:col-span-4">
-          <LiquidGlass preset="vessel" className="rounded-[22px] border border-[#F4EFE3]/12 p-5 space-y-4">
+          <LiquidGlass preset="vessel" className="rounded-[22px] border border-[#0B1D27]/8 p-5 space-y-4">
             <div className="flex items-center gap-2">
-              <History className="h-4 w-4 text-[#C9A96B]" />
-              <h2 className="text-base font-semibold text-[#F4EFE3]">Activity History</h2>
+              <History className="h-4 w-4 text-[#7A5C27]" />
+              <h2 className="text-base font-semibold text-[#0B1D27]">Activity History</h2>
             </div>
             <div className="space-y-3">
               {activity.map((ev) => (
                 <div
                   key={ev.id}
-                  className="border-l border-[#C9A96B]/30 pl-3 text-xs"
+                  className="border-l border-[#143542]/18 pl-3 text-xs"
                 >
-                  <p className="text-[#F4EFE3]">
+                  <p className="text-[#0B1D27]">
                     <strong>{ev.actor_name}</strong>{' '}
-                    <span className="text-[#C8C2B4]">{ev.action.replace(/_/g, ' ')}</span>
+                    <span className="text-[#475A63]">{ev.action.replace(/_/g, ' ')}</span>
                   </p>
                   {typeof ev.metadata.reason === 'string' && ev.metadata.reason ? (
-                    <p className="mt-0.5 text-[#FFAC6B]">Reason: {ev.metadata.reason}</p>
+                    <p className="mt-0.5 text-[#9A3B12]">Reason: {ev.metadata.reason}</p>
                   ) : null}
                   {typeof ev.metadata.to === 'string' ? (
-                    <p className="mt-0.5 text-[#9AA2A3]">
+                    <p className="mt-0.5 text-[#54666E]">
                       {typeof ev.metadata.from === 'string' ? `${ev.metadata.from} → ` : ''}
                       {ev.metadata.to}
                     </p>
                   ) : null}
-                  <p className="mt-0.5 text-[10px] text-[#9AA2A3] tabular-nums">
+                  <p className="mt-0.5 text-[10px] text-[#54666E] tabular-nums">
                     {formatZonedDateTime(ev.created_at, timezone)}
                   </p>
                 </div>
               ))}
             </div>
             {task.due_date ? (
-              <div className="border-t border-[#F4EFE3]/10 pt-3 text-xs text-[#9AA2A3]">
+              <div className="border-t border-[#0B1D27]/8 pt-3 text-xs text-[#54666E]">
                 Target deadline:{' '}
-                <strong className={overdue ? 'text-[#F5928C]' : 'text-[#F4EFE3]'}>
+                <strong className={overdue ? 'text-[#8E2723]' : 'text-[#0B1D27]'}>
                   {formatReadableDate(task.due_date)}
                 </strong>
               </div>

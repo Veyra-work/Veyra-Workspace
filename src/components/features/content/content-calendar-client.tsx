@@ -3,9 +3,10 @@
 import React, { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
-import { Calendar as CalendarIcon, ExternalLink, List, Plus, X } from 'lucide-react';
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, ExternalLink, List, Plus, X } from 'lucide-react';
 import { createContentAccountAction, upsertContentItemAction } from '@/app/actions/workspace';
 import { CONTENT_PLATFORMS, CONTENT_STAGES } from '@/lib/constants';
+import { formatAccountKind, formatContentStage, formatPlatform, toDateKeyInTz, toDateTimeLocalInTz } from '@/lib/format/labels';
 import { addDaysToDateString, formatZonedDateTime, getTodayDateString, getWeekStartDateString } from '@/lib/timezone';
 import { cn } from '@/lib/utils';
 import { LiquidGlass } from '@/components/ui/liquid-glass';
@@ -55,6 +56,7 @@ export function ContentCalendarClient({
 }) {
   const router = useRouter();
   const [view, setView] = useState<'month' | 'week' | 'list'>('month');
+  const [monthOffset, setMonthOffset] = useState(0);
   const [stageFilter, setStageFilter] = useState('all');
   const [accountFilter, setAccountFilter] = useState('all');
   const [platformFilter, setPlatformFilter] = useState('all');
@@ -92,22 +94,24 @@ export function ContentCalendarClient({
   }, [items, stageFilter, accountFilter, platformFilter]);
 
   const todayStr = getTodayDateString(timezone);
-  const [yearNum = 2026, monthNum = 1] = todayStr.split('-').map(Number);
+  const [baseYear = 2026, baseMonth = 1] = todayStr.split('-').map(Number);
   const monthDays = useMemo(() => {
-    const first = new Date(Date.UTC(yearNum, monthNum - 1, 1));
-    const last = new Date(Date.UTC(yearNum, monthNum, 0));
+    const first = new Date(Date.UTC(baseYear, baseMonth - 1 + monthOffset, 1));
+    const y = first.getUTCFullYear();
+    const m = first.getUTCMonth() + 1;
+    const last = new Date(Date.UTC(y, m, 0));
     const days: string[] = [];
     for (let d = 1; d <= last.getUTCDate(); d++) {
       days.push(
-        `${String(yearNum).padStart(4, '0')}-${String(monthNum).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+        `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
       );
     }
     return {
-      label: first.toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }),
+      label: first.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }),
       days,
       leadOffset: (first.getUTCDay() + 6) % 7,
     };
-  }, [yearNum, monthNum]);
+  }, [baseYear, baseMonth, monthOffset]);
 
   const weekDays = useMemo(() => {
     const start = getWeekStartDateString(timezone);
@@ -125,7 +129,7 @@ export function ContentCalendarClient({
       setCaption(item.caption ?? '');
       setScriptNotes(item.script_notes ?? '');
       setExternalLink(item.external_link ?? '');
-      setScheduledFor(item.scheduled_for ? item.scheduled_for.slice(0, 16) : '');
+      setScheduledFor(item.scheduled_for ? toDateTimeLocalInTz(item.scheduled_for, timezone) : '');
       setStage(item.stage);
     } else {
       setEditingId(undefined);
@@ -197,7 +201,7 @@ export function ContentCalendarClient({
         description="Plan Official VEYRA and Founder accounts across Idea → Script → Edit → Approval → Posted. Publishing stays manual."
         actions={
           <>
-            <div className="inline-flex rounded-full border border-[#F4EFE3]/15 bg-[#09171E]/80 p-1">
+            <div className="inline-flex rounded-full border border-[#0B1D27]/12 bg-[#EAE3D3]/80 p-1">
               {(['month', 'week', 'list'] as const).map((v) => (
                 <button
                   key={v}
@@ -205,7 +209,7 @@ export function ContentCalendarClient({
                   onClick={() => setView(v)}
                   className={cn(
                     'inline-flex min-h-[34px] items-center gap-1 rounded-full px-3 text-xs font-medium capitalize cursor-pointer',
-                    view === v ? 'bg-[#C9A96B] text-[#091319]' : 'text-[#C8C2B4]'
+                    view === v ? 'bg-[#143542] text-[#F4EFE3]' : 'text-[#475A63]'
                   )}
                 >
                   {v === 'list' ? <List className="h-3.5 w-3.5" /> : <CalendarIcon className="h-3.5 w-3.5" />}
@@ -228,13 +232,13 @@ export function ContentCalendarClient({
       />
 
       {err ? (
-        <div role="alert" className="rounded-xl border border-[#F5928C]/40 bg-[#B43A34]/20 px-4 py-2.5 text-xs text-[#F5928C]">
+        <div role="alert" className="rounded-xl border border-[#8E2723]/25 bg-[#FCE8E6] px-4 py-2.5 text-xs text-[#8E2723]">
           {err}
         </div>
       ) : null}
 
       {/* Filters */}
-      <LiquidGlass preset="vessel" className="rounded-[18px] border border-[#F4EFE3]/12 p-3.5">
+      <LiquidGlass preset="vessel" className="rounded-[18px] border border-[#0B1D27]/8 p-3.5">
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
           <Select value={stageFilter} onChange={(e) => setStageFilter(e.target.value)} aria-label="Filter by stage">
             <option value="all">All stages</option>
@@ -273,10 +277,37 @@ export function ContentCalendarClient({
           }
         />
       ) : view === 'month' ? (
-        <LiquidGlass preset="vessel" className="rounded-[20px] border border-[#F4EFE3]/12 p-4 overflow-x-auto">
-          <h2 className="mb-3 text-base font-semibold text-[#F4EFE3]">{monthDays.label}</h2>
+        <LiquidGlass preset="vessel" className="rounded-[20px] border border-[#0B1D27]/10 p-4 overflow-x-auto">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold text-[#0B1D27]">{monthDays.label}</h2>
+            <div className="veyra-lg-control inline-flex items-center gap-1 rounded-full p-1">
+              <button
+                type="button"
+                aria-label="Previous month"
+                onClick={() => setMonthOffset((v) => v - 1)}
+                className="flex h-8 w-8 items-center justify-center rounded-full text-[#143542] hover:bg-[#DCEBE7] cursor-pointer"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setMonthOffset(0)}
+                className="px-2.5 text-xs font-semibold text-[#0B1D27] cursor-pointer"
+              >
+                Today
+              </button>
+              <button
+                type="button"
+                aria-label="Next month"
+                onClick={() => setMonthOffset((v) => v + 1)}
+                className="flex h-8 w-8 items-center justify-center rounded-full text-[#143542] hover:bg-[#DCEBE7] cursor-pointer"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
           <div className="min-w-[680px]">
-            <div className="mb-2 grid grid-cols-7 text-center text-[11px] uppercase tracking-[0.12em] text-[#9AA2A3]">
+            <div className="mb-2 grid grid-cols-7 text-center text-[11px] uppercase tracking-[0.12em] text-[#54666E]">
               {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
                 <div key={d}>{d}</div>
               ))}
@@ -286,17 +317,17 @@ export function ContentCalendarClient({
                 <div key={`pad-${i}`} className="min-h-[92px] rounded-xl bg-transparent" />
               ))}
               {monthDays.days.map((dayStr) => {
-                const dayItems = filtered.filter((it) => it.scheduled_for?.slice(0, 10) === dayStr);
+                const dayItems = filtered.filter((it) => toDateKeyInTz(it.scheduled_for, timezone) === dayStr);
                 const isToday = dayStr === todayStr;
                 return (
                   <div
                     key={dayStr}
                     className={cn(
                       'min-h-[92px] rounded-xl border p-2',
-                      isToday ? 'border-[#C9A96B]/60 bg-[#C9A96B]/10' : 'border-[#F4EFE3]/10 bg-[#09171E]/45'
+                      isToday ? 'border-[#143542]/45 bg-[#FBF3E0]' : 'border-[#0B1D27]/8 bg-[#EAE3D3]/40'
                     )}
                   >
-                    <p className="text-[11px] font-medium text-[#C8C2B4] tabular-nums">
+                    <p className="text-[11px] font-medium text-[#475A63] tabular-nums">
                       {Number(dayStr.slice(-2))}
                     </p>
                     <div className="mt-1 space-y-1">
@@ -305,7 +336,7 @@ export function ContentCalendarClient({
                           key={it.id}
                           type="button"
                           onClick={() => setSelectedItem(it)}
-                          className="block w-full truncate rounded-lg border border-[#C9A96B]/25 bg-[#133443]/85 px-1.5 py-1 text-left text-[10px] text-[#F4EFE3] hover:border-[#C9A96B]/60 cursor-pointer"
+                          className="block w-full truncate rounded-lg border border-[#143542]/16 bg-[#DCEBE7] px-1.5 py-1 text-left text-[10px] text-[#0B1D27] hover:border-[#143542]/35 cursor-pointer"
                         >
                           {it.title}
                         </button>
@@ -327,22 +358,22 @@ export function ContentCalendarClient({
                 preset="vessel"
                 className={cn(
                   'min-h-[160px] rounded-[16px] border p-3',
-                  dayStr === todayStr ? 'border-[#C9A96B]/55' : 'border-[#F4EFE3]/12'
+                  dayStr === todayStr ? 'border-[#143542]/35' : 'border-[#0B1D27]/8'
                 )}
               >
-                <p className="text-xs font-semibold text-[#EBE0A0] tabular-nums">{dayStr}</p>
+                <p className="text-xs font-semibold text-[#7A5C27] tabular-nums">{dayStr}</p>
                 <div className="mt-2 space-y-2">
                   {dayItems.length === 0 ? (
-                    <p className="text-[11px] text-[#9AA2A3]">No posts</p>
+                    <p className="text-[11px] text-[#54666E]">No posts</p>
                   ) : (
                     dayItems.map((it) => (
                       <button
                         key={it.id}
                         type="button"
                         onClick={() => setSelectedItem(it)}
-                        className="w-full rounded-xl border border-[#F4EFE3]/12 bg-[#09171E]/60 p-2 text-left text-xs hover:border-[#C9A96B]/45 cursor-pointer"
+                        className="w-full rounded-xl border border-[#0B1D27]/8 bg-[#EAE3D3]/50 p-2 text-left text-xs hover:border-[#143542]/30 cursor-pointer"
                       >
-                        <p className="font-medium text-[#F4EFE3]">{it.title}</p>
+                        <p className="font-medium text-[#0B1D27]">{it.title}</p>
                         <Badge tone={stageTone(it.stage)} className="mt-1 capitalize">
                           {it.stage}
                         </Badge>
@@ -355,29 +386,29 @@ export function ContentCalendarClient({
           })}
         </div>
       ) : (
-        <LiquidGlass preset="vessel" className="rounded-[20px] border border-[#F4EFE3]/12 divide-y divide-[#F4EFE3]/10">
+        <LiquidGlass preset="vessel" className="rounded-[20px] border border-[#0B1D27]/8 divide-y divide-[#0B1D27]/7">
           {filtered.length === 0 ? (
-            <div className="p-8 text-center text-sm text-[#9AA2A3]">No content items match filters.</div>
+            <div className="p-8 text-center text-sm text-[#54666E]">No content items match filters.</div>
           ) : (
             filtered.map((it) => (
               <button
                 key={it.id}
                 type="button"
                 onClick={() => setSelectedItem(it)}
-                className="flex w-full flex-col gap-2 p-4 text-left hover:bg-[#F4EFE3]/[0.03] sm:flex-row sm:items-center sm:justify-between cursor-pointer"
+                className="flex w-full flex-col gap-2 p-4 text-left hover:bg-[#EAE3D3]/35 sm:flex-row sm:items-center sm:justify-between cursor-pointer"
               >
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-[#F4EFE3]">{it.title}</p>
-                  <p className="mt-0.5 text-xs text-[#9AA2A3]">
-                    {it.account_name} ({it.account_type}) · {it.platform} ·{' '}
+                  <p className="text-sm font-medium text-[#0B1D27]">{it.title}</p>
+                  <p className="mt-0.5 text-xs text-[#54666E]">
+                    {it.account_name} ({formatAccountKind(it.account_type)}) · {formatPlatform(it.platform)} ·{' '}
                     {it.assignee_name ?? 'Unassigned'}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge tone={stageTone(it.stage)} className="capitalize">
-                    {it.stage}
-                  </Badge>
-                  <span className="text-xs text-[#C8C2B4] tabular-nums">
+                    <Badge tone={stageTone(it.stage)}>
+                      {formatContentStage(it.stage)}
+                    </Badge>
+                  <span className="text-xs text-[#475A63] tabular-nums">
                     {it.scheduled_for ? formatZonedDateTime(it.scheduled_for, timezone) : 'Unscheduled'}
                   </span>
                 </div>
@@ -405,28 +436,28 @@ export function ContentCalendarClient({
               onClick={(e) => e.stopPropagation()}
               className="h-full w-full max-w-md"
             >
-              <LiquidGlass preset="modal" className="h-full overflow-y-auto border-l border-[#F4EFE3]/16 p-6 space-y-4">
+              <LiquidGlass preset="modal" className="h-full overflow-y-auto border-l border-[#0B1D27]/10 p-6 space-y-4">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <Badge tone={stageTone(selectedItem.stage)} className="capitalize">
                       {selectedItem.stage}
                     </Badge>
-                    <h2 className="mt-2 text-2xl font-medium text-[#F4EFE3]" style={{ fontFamily: 'var(--font-display)' }}>
+                    <h2 className="mt-2 text-2xl font-medium text-[#0B1D27]" style={{ fontFamily: 'var(--font-display)' }}>
                       {selectedItem.title}
                     </h2>
-                    <p className="mt-1 text-xs text-[#9AA2A3]">
+                    <p className="mt-1 text-xs text-[#54666E]">
                       {selectedItem.account_name} · {selectedItem.platform}
                     </p>
                   </div>
-                  <button type="button" onClick={() => setSelectedItem(null)} className="cursor-pointer text-[#9AA2A3]">
+                  <button type="button" onClick={() => setSelectedItem(null)} className="cursor-pointer text-[#54666E]">
                     <X className="h-5 w-5" />
                   </button>
                 </div>
 
                 {selectedItem.caption ? (
                   <div>
-                    <p className="text-[11px] uppercase tracking-[0.12em] text-[#C9A96B]">Caption</p>
-                    <p className="mt-1 whitespace-pre-wrap rounded-xl bg-[#09171E]/60 p-3 text-sm text-[#F4EFE3]">
+                    <p className="text-[11px] uppercase tracking-[0.12em] text-[#7A5C27]">Caption</p>
+                    <p className="mt-1 whitespace-pre-wrap rounded-xl bg-[#EAE3D3]/50 p-3 text-sm text-[#0B1D27]">
                       {selectedItem.caption}
                     </p>
                   </div>
@@ -434,8 +465,8 @@ export function ContentCalendarClient({
 
                 {selectedItem.script_notes ? (
                   <div>
-                    <p className="text-[11px] uppercase tracking-[0.12em] text-[#C9A96B]">Script / Notes</p>
-                    <p className="mt-1 whitespace-pre-wrap rounded-xl bg-[#09171E]/60 p-3 text-xs text-[#C8C2B4]">
+                    <p className="text-[11px] uppercase tracking-[0.12em] text-[#7A5C27]">Script / Notes</p>
+                    <p className="mt-1 whitespace-pre-wrap rounded-xl bg-[#EAE3D3]/50 p-3 text-xs text-[#475A63]">
                       {selectedItem.script_notes}
                     </p>
                   </div>
@@ -446,13 +477,13 @@ export function ContentCalendarClient({
                     href={selectedItem.external_link}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 text-xs text-[#EBE0A0] underline"
+                    className="inline-flex items-center gap-1.5 text-xs text-[#7A5C27] underline"
                   >
                     <ExternalLink className="h-3.5 w-3.5" /> Open asset link
                   </a>
                 ) : null}
 
-                <p className="text-xs text-[#9AA2A3]">
+                <p className="text-xs text-[#54666E]">
                   Scheduled:{' '}
                   {selectedItem.scheduled_for
                     ? formatZonedDateTime(selectedItem.scheduled_for, timezone)
@@ -492,8 +523,8 @@ export function ContentCalendarClient({
               onClick={(e) => e.stopPropagation()}
               className="w-full max-w-lg max-h-[90svh] overflow-y-auto"
             >
-              <LiquidGlass preset="modal" className="rounded-[24px] border border-[#F4EFE3]/18 p-6">
-                <h2 className="mb-4 text-2xl font-medium text-[#F4EFE3]" style={{ fontFamily: 'var(--font-display)' }}>
+              <LiquidGlass preset="modal" className="rounded-[24px] border border-[#0B1D27]/12 p-6">
+                <h2 className="mb-4 text-2xl font-medium text-[#0B1D27]" style={{ fontFamily: 'var(--font-display)' }}>
                   {editingId ? 'Edit Content Item' : 'New Content Item'}
                 </h2>
                 <form onSubmit={handleSaveItem} className="space-y-3.5">
@@ -579,8 +610,8 @@ export function ContentCalendarClient({
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
           >
             <motion.div onClick={(e) => e.stopPropagation()} className="w-full max-w-md">
-              <LiquidGlass preset="modal" className="rounded-[24px] border border-[#F4EFE3]/18 p-6">
-                <h2 className="mb-4 text-2xl font-medium text-[#F4EFE3]" style={{ fontFamily: 'var(--font-display)' }}>
+              <LiquidGlass preset="modal" className="rounded-[24px] border border-[#0B1D27]/12 p-6">
+                <h2 className="mb-4 text-2xl font-medium text-[#0B1D27]" style={{ fontFamily: 'var(--font-display)' }}>
                   Add Content Account
                 </h2>
                 <form onSubmit={handleCreateAccount} className="space-y-3">

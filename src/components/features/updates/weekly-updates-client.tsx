@@ -2,19 +2,17 @@
 
 import React, { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { CheckCircle2, ClipboardList, Clock, Loader2 } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, Clock, Loader2 } from 'lucide-react';
 import { reviewWeeklyUpdateAction, saveWeeklyUpdateAction } from '@/app/actions/workspace';
 import { formatReadableDate, formatZonedDateTime } from '@/lib/timezone';
-import { LiquidGlass } from '@/components/ui/liquid-glass';
-import {
-  Badge,
-  Button,
-  Eyebrow,
-  Label,
-  PageHeader,
-  Textarea,
-} from '@/components/ui/primitives';
+import { Badge, Button, Label, PageHeader, Textarea } from '@/components/ui/primitives';
 import type { WeeklyUpdateRow } from '@/types/database';
+
+function shiftWeek(isoMonday: string, deltaDays: number): string {
+  const [y, m, d] = isoMonday.split('-').map(Number);
+  const dt = new Date(Date.UTC(y ?? 2026, (m ?? 1) - 1, (d ?? 1) + deltaDays));
+  return dt.toISOString().slice(0, 10);
+}
 
 export function WeeklyUpdatesClient({
   currentWeekStart,
@@ -36,12 +34,24 @@ export function WeeklyUpdatesClient({
   timezone: string;
 }) {
   const router = useRouter();
+  const [prevWeek, setPrevWeek] = useState(currentWeekStart);
+  const [prevUpdateId, setPrevUpdateId] = useState(myCurrentUpdate?.id ?? null);
   const [doneMd, setDoneMd] = useState(myCurrentUpdate?.done_md ?? '');
   const [doingMd, setDoingMd] = useState(myCurrentUpdate?.doing_md ?? '');
   const [stuckMd, setStuckMd] = useState(myCurrentUpdate?.stuck_md ?? '');
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; msg: string } | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  // Re-sync composer cleanly whenever ?week= changes (UI-18 fix)
+  if (prevWeek !== currentWeekStart || prevUpdateId !== (myCurrentUpdate?.id ?? null)) {
+    setPrevWeek(currentWeekStart);
+    setPrevUpdateId(myCurrentUpdate?.id ?? null);
+    setDoneMd(myCurrentUpdate?.done_md ?? '');
+    setDoingMd(myCurrentUpdate?.doing_md ?? '');
+    setStuckMd(myCurrentUpdate?.stuck_md ?? '');
+    setFeedback(null);
+  }
 
   const locked = myCurrentUpdate?.status === 'submitted' && !allowEditAfterSubmit;
 
@@ -83,46 +93,69 @@ export function WeeklyUpdatesClient({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
-        eyebrow={`Week of ${formatReadableDate(currentWeekStart)} · ${timezone}`}
         title="Weekly Updates"
-        description={`Submit Done, Doing, and Stuck by ${deadlineLabel}.`}
+        description={`Submit Done, Doing, and Stuck by ${deadlineLabel} (${timezone}).`}
         actions={
-          myCurrentUpdate?.status === 'submitted' ? (
-            <Badge tone="success">
-              <CheckCircle2 className="h-3.5 w-3.5" /> Submitted
-            </Badge>
-          ) : (
-            <Badge tone="warning">
-              <Clock className="h-3.5 w-3.5" /> {myCurrentUpdate ? 'Draft' : 'Not submitted yet'}
-            </Badge>
-          )
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Week Picker driving existing ?week=YYYY-MM-DD server param */}
+            <div className="veyra-lg-control inline-flex items-center gap-1 rounded-full p-1">
+              <button
+                type="button"
+                aria-label="Previous week"
+                onClick={() => router.push(`/updates?week=${shiftWeek(currentWeekStart, -7)}`)}
+                className="flex h-8 w-8 items-center justify-center rounded-full text-[#143542] hover:bg-[#DCEBE7] cursor-pointer"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <span className="px-2 text-xs font-semibold text-[#0B1D27] tabular-nums">
+                Week of {formatReadableDate(currentWeekStart)}
+              </span>
+              <button
+                type="button"
+                aria-label="Next week"
+                onClick={() => router.push(`/updates?week=${shiftWeek(currentWeekStart, 7)}`)}
+                className="flex h-8 w-8 items-center justify-center rounded-full text-[#143542] hover:bg-[#DCEBE7] cursor-pointer"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+            {myCurrentUpdate?.status === 'submitted' ? (
+              <Badge tone="success">
+                <CheckCircle2 className="h-3.5 w-3.5" /> Submitted
+              </Badge>
+            ) : (
+              <Badge tone="warning">
+                <Clock className="h-3.5 w-3.5" /> {myCurrentUpdate ? 'Draft' : 'Pending'}
+              </Badge>
+            )}
+          </div>
         }
       />
 
       {feedback ? (
         <div
           role={feedback.kind === 'err' ? 'alert' : 'status'}
-          className={`rounded-xl border px-4 py-2.5 text-xs ${
+          className={`rounded-xl border px-4 py-2.5 text-xs font-medium ${
             feedback.kind === 'err'
-              ? 'border-[#F5928C]/40 bg-[#B43A34]/20 text-[#F5928C]'
-              : 'border-[#6ED3A7]/35 bg-[#26805C]/20 text-[#6ED3A7]'
+              ? 'border-[#8E2723]/25 bg-[#FCE8E6] text-[#8E2723]'
+              : 'border-[#165E44]/25 bg-[#E1F2EB] text-[#165E44]'
           }`}
         >
           {feedback.msg}
         </div>
       ) : null}
 
-      {/* My Weekly Update Composer */}
-      <LiquidGlass preset="vessel" className="rounded-[22px] border border-[#C9A96B]/22 p-5 sm:p-6 space-y-4">
+      {/* Editorial 3-column Writing Canvas */}
+      <section className="veyra-card rounded-[20px] p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <ClipboardList className="h-4 w-4 text-[#C9A96B]" />
-            <h2 className="text-base font-semibold text-[#F4EFE3]">Your Report</h2>
+            <ClipboardList className="h-4 w-4 text-[#143542]" />
+            <h2 className="text-base font-semibold text-[#0B1D27]">Your Report</h2>
           </div>
           {myCurrentUpdate ? (
-            <span className="text-[11px] text-[#9AA2A3] tabular-nums">
+            <span className="text-xs text-[#54666E] tabular-nums">
               Revisions: {myCurrentUpdate.revision_count}
             </span>
           ) : null}
@@ -165,7 +198,7 @@ export function WeeklyUpdatesClient({
         </div>
 
         {locked ? (
-          <p className="text-xs text-[#F2C97D]">
+          <p className="text-xs font-medium text-[#7A520B]">
             Editing after submission is locked under current workspace policy.
           </p>
         ) : (
@@ -179,15 +212,12 @@ export function WeeklyUpdatesClient({
             </Button>
           </div>
         )}
-      </LiquidGlass>
+      </section>
 
-      {/* Missing Indicators for Owner / Heads */}
       {canReview && missingMembers.length > 0 ? (
-        <LiquidGlass preset="vessel" className="rounded-[20px] border border-[#FFAC6B]/30 p-5">
-          <Eyebrow>Missing This Week</Eyebrow>
-          <p className="mt-1 text-sm text-[#FFAC6B]">
-            {missingMembers.length} active {missingMembers.length === 1 ? 'member has' : 'members have'} not
-            submitted for week of {formatReadableDate(currentWeekStart)}:
+        <section className="veyra-card rounded-[18px] border-l-[3px] border-l-[#9A3B12] p-5">
+          <p className="text-sm font-semibold text-[#9A3B12]">
+            {missingMembers.length} active {missingMembers.length === 1 ? 'member has' : 'members have'} not submitted for week of {formatReadableDate(currentWeekStart)}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             {missingMembers.map((m) => (
@@ -196,53 +226,54 @@ export function WeeklyUpdatesClient({
               </Badge>
             ))}
           </div>
-        </LiquidGlass>
+        </section>
       ) : null}
 
-      {/* Submission History & Review */}
       <section className="space-y-3">
         <h2
-          className="text-2xl font-medium text-[#F4EFE3]"
+          className="text-2xl font-medium text-[#0B1D27]"
           style={{ fontFamily: 'var(--font-display)' }}
         >
           Submission History
         </h2>
         {allUpdates.length === 0 ? (
-          <p className="text-sm text-[#9AA2A3]">No submitted updates recorded yet.</p>
+          <p className="text-sm text-[#54666E]">No submitted updates recorded yet.</p>
         ) : (
           <div className="space-y-4">
             {allUpdates.map((u) => (
-              <LiquidGlass key={u.id} preset="vessel" className="rounded-[20px] border border-[#F4EFE3]/12 p-5 space-y-3">
+              <article key={u.id} className="veyra-card rounded-[18px] p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-base font-semibold text-[#F4EFE3]">{u.member_name}</h3>
-                    <p className="text-xs text-[#9AA2A3]">
+                    <h3 className="text-base font-semibold text-[#0B1D27]">{u.member_name}</h3>
+                    <p className="text-xs text-[#54666E]">
                       Week of {formatReadableDate(u.week_start_date)}
                       {u.submitted_at ? ` · Submitted ${formatZonedDateTime(u.submitted_at, timezone)}` : ''}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Badge tone={u.status === 'submitted' ? 'success' : 'warning'}>{u.status}</Badge>
+                    <Badge tone={u.status === 'submitted' ? 'success' : 'warning'}>
+                      {u.status === 'submitted' ? 'Submitted' : 'Draft'}
+                    </Badge>
                     {u.reviewed_at ? <Badge tone="gold">Reviewed</Badge> : null}
                   </div>
                 </div>
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-3 text-xs">
-                  <div className="rounded-xl bg-[#09171E]/55 p-3">
-                    <p className="font-semibold text-[#6ED3A7] uppercase tracking-[0.1em]">Done</p>
-                    <p className="mt-1 whitespace-pre-wrap text-[#F4EFE3]">{u.done_md || '—'}</p>
+                  <div className="rounded-xl bg-[#EAE3D3]/45 p-3.5">
+                    <p className="font-bold text-[#165E44]">Done</p>
+                    <p className="mt-1 whitespace-pre-wrap leading-relaxed text-[#0B1D27]">{u.done_md || '—'}</p>
                   </div>
-                  <div className="rounded-xl bg-[#09171E]/55 p-3">
-                    <p className="font-semibold text-[#7CC9E6] uppercase tracking-[0.1em]">Doing</p>
-                    <p className="mt-1 whitespace-pre-wrap text-[#F4EFE3]">{u.doing_md || '—'}</p>
+                  <div className="rounded-xl bg-[#EAE3D3]/45 p-3.5">
+                    <p className="font-bold text-[#143542]">Doing</p>
+                    <p className="mt-1 whitespace-pre-wrap leading-relaxed text-[#0B1D27]">{u.doing_md || '—'}</p>
                   </div>
-                  <div className="rounded-xl bg-[#09171E]/55 p-3">
-                    <p className="font-semibold text-[#FFAC6B] uppercase tracking-[0.1em]">Stuck</p>
-                    <p className="mt-1 whitespace-pre-wrap text-[#F4EFE3]">{u.stuck_md || '—'}</p>
+                  <div className="rounded-xl bg-[#EAE3D3]/45 p-3.5">
+                    <p className="font-bold text-[#9A3B12]">Stuck</p>
+                    <p className="mt-1 whitespace-pre-wrap leading-relaxed text-[#0B1D27]">{u.stuck_md || '—'}</p>
                   </div>
                 </div>
                 {u.review_note ? (
-                  <p className="rounded-xl border border-[#C9A96B]/25 bg-[#C9A96B]/10 p-3 text-xs text-[#EBE0A0]">
-                    Review ({u.reviewer_name ?? 'Reviewer'}): {u.review_note}
+                  <p className="rounded-xl bg-[#FBF3E0] p-3 text-xs text-[#7A5C27]">
+                    <strong>Review ({u.reviewer_name ?? 'Reviewer'}):</strong> {u.review_note}
                   </p>
                 ) : canReview && u.status === 'submitted' ? (
                   <div className="flex flex-col gap-2 pt-1 sm:flex-row">
@@ -258,7 +289,7 @@ export function WeeklyUpdatesClient({
                     </Button>
                   </div>
                 ) : null}
-              </LiquidGlass>
+              </article>
             ))}
           </div>
         )}
