@@ -143,10 +143,13 @@ async function main() {
 
   if (linkErr) {
     console.warn('Owner created, but recovery link generation failed:', linkErr.message);
-  } else if (linkData?.properties?.action_link) {
+  } else if (linkData?.properties?.hashed_token) {
+    const setupUrl = `${appUrl.replace(/\/$/, '')}/api/auth/callback?token_hash=${encodeURIComponent(
+      linkData.properties.hashed_token
+    )}&type=recovery&next=${encodeURIComponent('/forgot-password?mode=reset')}`;
     console.log('Initial Workspace Owner provisioned.');
     console.log('Open this one-time link to set your password and sign in:');
-    console.log(linkData.properties.action_link);
+    console.log(setupUrl);
   } else {
     console.log('Initial Workspace Owner provisioned.');
   }

@@ -440,9 +440,13 @@ export async function generatePasswordResetLinkAction(
       },
     });
 
-    if (error || !data?.properties?.action_link) {
+    if (error || !data?.properties?.hashed_token) {
       return { ok: false, error: safeErrorMessage(error, 'Could not generate recovery link.') };
     }
+
+    const resetUrl = `${appUrl}/api/auth/callback?token_hash=${encodeURIComponent(
+      data.properties.hashed_token
+    )}&type=recovery&next=${encodeURIComponent('/forgot-password?mode=reset')}`;
 
     await recordAuditLog({
       actorId: auth.ctx.memberId,
@@ -453,7 +457,7 @@ export async function generatePasswordResetLinkAction(
       afterData: { member_id: parsedId.data },
     });
 
-    return { ok: true, data: { resetUrl: data.properties.action_link } };
+    return { ok: true, data: { resetUrl } };
   } catch (err) {
     return { ok: false, error: safeErrorMessage(err) };
   }
