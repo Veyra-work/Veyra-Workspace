@@ -136,7 +136,9 @@ async function main() {
   const { data: linkData, error: linkErr } = await admin.auth.admin.generateLink({
     type: 'recovery',
     email,
-    options: { redirectTo: `${appUrl}/api/auth/callback?next=/settings` },
+    options: {
+      redirectTo: `${appUrl.replace(/\/$/, '')}/api/auth/callback?next=/forgot-password%3Fmode%3Dreset`,
+    },
   });
 
   if (linkErr) {
